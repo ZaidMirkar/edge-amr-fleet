@@ -4,28 +4,28 @@ This document lists everything that was run: the automated tests, every trial of
 
 \Needspace{16\baselineskip}\section{Automated tests}
 
-\textbf{213 of 213 tests passed} in the last recorded run of \texttt{.\allowbreak{}/\allowbreak{}check.\allowbreak{}sh}. A test marked with a number of cases runs once for each set of inputs.
+\textbf{279 of 279 tests passed} in the last recorded run of \texttt{.\allowbreak{}/\allowbreak{}check.\allowbreak{}sh}. A test marked with a number of cases runs once for each set of inputs.
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.221\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.440\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.187\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.151\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.221\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.440\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.190\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.149\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Area} & \textbf{Covers} & \textbf{Passed} & \textbf{Seconds} \\ \midrule \endhead
 \bottomrule \endfoot
-Robot software & localization, perception, shield, tracker, explanations & 18 / 18 & 21 \\
-Communication & packets, stale messages, silent peers, radio model, UDP & 17 / 17 & 3 \\
-Coordination & whole robots meeting in the warehouse & 20 / 20 & 84 \\
-Foundations & settings, random numbers, clocks, geometry & 18 / 18 & 2 \\
-Separate processes & real processes and real network sockets & 4 / 4 & 10 \\
-Environment & floor plan, zones, stations, all layout files & 20 / 20 & 1 \\
-Guides & the examples printed in the documents & 13 / 13 & 13 \\
-Learning & the learned policy cannot break safety & 2 / 2 & 101 \\
-Operator and dashboard & emergency stop, zones, live controls, gateway & 10 / 10 & 72 \\
-People & walking around racks, obstacles and robots & 12 / 12 & 24 \\
-Planning & A*, D* Lite and SIPP against slow but simple reference methods & 11 / 11 & 9 \\
-Right-of-way & claims, deadlocks, prediction, ORCA & 15 / 15 & 11 \\
-ROS 2 conversions & with stand-in ROS modules; ROS 2 was not available & 5 / 5 & 0 \\
-Simulator & motion, collisions, battery, sensors, repeatability & 26 / 26 & 10 \\
+Robot software & localization, perception, shield, tracker, explanations & 35 / 35 & 13 \\
+Communication & packets, stale messages, silent peers, radio model, UDP & 19 / 19 & 2 \\
+Coordination & whole robots meeting in the warehouse & 20 / 20 & 41 \\
+Foundations & settings, random numbers, clocks, geometry & 22 / 22 & 1 \\
+Separate processes & real processes and real network sockets & 17 / 17 & 10 \\
+Environment & floor plan, zones, stations, all layout files & 20 / 20 & 0 \\
+Guides & the examples printed in the documents & 13 / 13 & 7 \\
+Learning & the learned policy cannot break safety & 2 / 2 & 49 \\
+Operator and dashboard & emergency stop, zones, live controls, gateway & 26 / 26 & 51 \\
+People & walking around racks, obstacles and robots & 13 / 13 & 14 \\
+Planning & A*, D* Lite and SIPP against slow but simple reference methods & 11 / 11 & 3 \\
+Right-of-way & claims, deadlocks, prediction, ORCA & 19 / 19 & 6 \\
+ROS 2 conversions & with stand-in ROS modules; ROS 2 was not available & 11 / 11 & 0 \\
+Simulator & motion, collisions, battery, sensors, repeatability & 27 / 27 & 4 \\
 Operating systems & Windows, macOS, Linux: stopping programs, sockets, scripts & 6 / 6 & 1 \\
-Jobs and energy & record merging, auction, charging, failures & 16 / 16 & 242 \\
+Jobs and energy & record merging, auction, charging, failures & 18 / 18 & 128 \\
 \end{longtable}}
 
 The time depends on how busy the computer is.
@@ -54,11 +54,13 @@ Agent pair run is repeatable & passed \\
 Decision text comes from values & passed \\
 Hardware template does not pretend to work & passed \\
 Actions through the actuator command & passed \\
+Wrong types are refused on arrival (16 cases) & passed \\
+Unheard decisions do not pile up & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Communication: \texttt{tests/\allowbreak{}test\_\allowbreak{}communication.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.705\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.295\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.706\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.294\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -75,6 +77,8 @@ Partition radio and dead zone & passed \\
 Udp loopback and dead peer & passed \\
 Floats survive exactly & passed \\
 Clock drift and a bad first impression do not cut a peer off & passed \\
+An impossible port is refused & passed \\
+A robot that restarts and falls silent is still missed & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Coordination: \texttt{tests/\allowbreak{}test\_\allowbreak{}coordination.\allowbreak{}py}}
@@ -102,7 +106,7 @@ Robot that restarts between cells does not cut the corner (4 cases) & passed \\
 
 \Needspace{10\baselineskip}\subsection{Foundations: \texttt{tests/\allowbreak{}test\_\allowbreak{}core.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.686\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.314\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.696\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.304\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -116,11 +120,13 @@ Approach never overshoots & passed \\
 Raycast grid known distances & passed \\
 Raycast grid matches fine stepping & passed \\
 Raycast discs & passed \\
+Numbers that are no numbers are rejected (3 cases) & passed \\
+Repeated section and wrong encoding are rejected & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Separate processes: \texttt{tests/\allowbreak{}test\_\allowbreak{}distributed.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.707\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.293\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.720\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.280\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -128,6 +134,11 @@ Frame survives the wire & passed \\
 Simulated partition is noticed and heals & passed \\
 Restarted robot is accepted again & passed \\
 Three processes talk directly and notice a killed one & passed \\
+Beams that hit nothing stay so on the wire & passed \\
+Impossible commands do not stop the server (4 cases) & passed \\
+Bad requests are refused and change nothing (6 cases) & passed \\
+More robots than parking bays are refused & passed \\
+A robot repaired during a pause is started again & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Environment: \texttt{tests/\allowbreak{}test\_\allowbreak{}environment.\allowbreak{}py}}
@@ -169,7 +180,7 @@ Extreme weights stay safe & passed \\
 
 \Needspace{10\baselineskip}\subsection{Operator and dashboard: \texttt{tests/\allowbreak{}test\_\allowbreak{}operator.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.712\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.288\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.719\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.281\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -183,6 +194,15 @@ Fleet works without the gateway & passed \\
 Gateway can watch robots outside the simulator & passed \\
 Gateway survives without a warehouse & passed \\
 Nothing appears inside the braking distance & passed \\
+Stop works after the dashboard server was restarted & passed \\
+Restarted dashboard server learns the rules in force & passed \\
+Garbage on the control connection is ignored (8 cases) & passed \\
+Wrong operator requests are refused and change nothing & passed \\
+Too many zones for one packet are refused & passed \\
+A browser that sends bytes does no harm & passed \\
+A browser that stopped reading is disconnected & passed \\
+Robots may be given by name & passed \\
+Decision numbers keep growing after a restart & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{People: \texttt{tests/\allowbreak{}test\_\allowbreak{}people.\allowbreak{}py}}
@@ -200,6 +220,7 @@ Even a careless obstacle cannot enter a rack & passed \\
 Places without a connection are refused & passed \\
 People let approaching robots pass & passed \\
 People among a working fleet & passed \\
+Person turns back if the goal is blocked & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Planning: \texttt{tests/\allowbreak{}test\_\allowbreak{}planning.\allowbreak{}py}}
@@ -223,12 +244,14 @@ Free intervals & passed \\
 
 \Needspace{10\baselineskip}\subsection{Right-of-way: \texttt{tests/\allowbreak{}test\_\allowbreak{}right\_\allowbreak{}of\_\allowbreak{}way.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.710\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.290\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.716\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.284\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
 No two robots ever hold the same resource & passed \\
 Higher score wins and ties go to the first id & passed \\
+A cell taken twice during a split is given back by one (3 cases) & passed \\
+A robot at the far end of a long aisle must answer too & passed \\
 Nothing is granted before the peer has answered & passed \\
 Aisles admit followers but not oncoming robots & passed \\
 Claims behind a refused one are withdrawn & passed \\
@@ -246,7 +269,7 @@ Orca never exceeds the speed limit & passed \\
 
 \Needspace{10\baselineskip}\subsection{ROS 2 conversions: \texttt{tests/\allowbreak{}test\_\allowbreak{}ros\_\allowbreak{}convert.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.684\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.316\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.711\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.289\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -254,12 +277,16 @@ Yaw & passed \\
 Odometry becomes relative motion & passed \\
 Pose uncertainty & passed \\
 Scan starts ahead and keeps the nearest obstacle & passed \\
-Node drives only while its sensors are alive & passed \\
+An object too close to measure is not free space & passed \\
+Node drives only while its sensors are alive (2 cases) & passed \\
+Node does not drive before the first scan & passed \\
+Motion before the first absolute pose is not counted twice & passed \\
+Node stops the wheels when it is ended (2 cases) & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Simulator: \texttt{tests/\allowbreak{}test\_\allowbreak{}simulation.\allowbreak{}py}}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.704\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.296\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.706\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.294\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{What is checked} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -289,6 +316,7 @@ A scheduled pallet waits until the robot has passed & passed \\
 Unknown fault is rejected & passed \\
 Trace csv & passed \\
 Only simulation side code imports the simulator & passed \\
+A pallet that is cleared while it waits is never dropped & passed \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Operating systems: \texttt{tests/\allowbreak{}test\_\allowbreak{}system.\allowbreak{}py}}
@@ -325,11 +353,13 @@ Load on a failed robot is reported as stranded not as done & passed \\
 Energy estimate is on the safe side & passed \\
 Low batteries are charged and the jobs still get done & passed \\
 No robot runs empty in a long shift & passed \\
+A quick restart does not lose the job & passed \\
+A loaded robot takes no job before it knows its own & passed \\
 \end{longtable}}
 
 \Needspace{16\baselineskip}\section{Main evaluation}
 
-\textbf{497 of 624 planned trials are finished.} Together they cover 379 robot-hours of simulated driving with 0 contacts between robots or with racks, all methods included.
+\textbf{624 of 624 planned trials are finished.} Together they cover 667 robot-hours of simulated driving with 0 contacts between robots or with racks, all methods included.
 
 A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the same map, starting places, jobs and random numbers.
 
@@ -346,7 +376,7 @@ B0+ & Stop-and-wait + auction \\
 
 \Needspace{10\baselineskip}\subsection{Progress}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.343\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.203\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.230\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.224\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.340\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.201\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.236\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.222\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Condition} & \textbf{Robots} & \textbf{Finished} & \textbf{Planned} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -355,18 +385,18 @@ nominal & 5 & 150 & 150 \\
 nominal & 3 & 150 & 150 \\
 blocked aisles & 10 & 20 & 20 \\
 loss 10\% & 10 & 20 & 20 \\
-loss 30\% & 10 & 7 & 20 \\
-loss 50\% & 10 & 0 & 20 \\
-partition & 10 & 0 & 20 \\
-robot failure & 10 & 0 & 20 \\
-low battery & 10 & 0 & 20 \\
-coordinator failure & 10 & 0 & 10 \\
-nominal & 20 & 0 & 24 \\
+loss 30\% & 10 & 20 & 20 \\
+loss 50\% & 10 & 20 & 20 \\
+partition & 10 & 20 & 20 \\
+robot failure & 10 & 20 & 20 \\
+low battery & 10 & 20 & 20 \\
+coordinator failure & 10 & 10 & 10 \\
+nominal & 20 & 24 & 24 \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Nominal, 10 robots}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.410\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.413\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} & \textbf{B1} & \textbf{P-} & \textbf{B0+} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -381,7 +411,7 @@ Utilization & 0.89 & 0.91 & 0.89 & 0.91 & 0.89 \\
 Contacts between robots, all trials & 0 & 0 & 0 & 0 & 0 \\
 Contacts with racks, all trials & 0 & 0 & 0 & 0 & 0 \\
 Near misses, all trials & 0 & 0 & 0 & 1 & 0 \\
-Cells held by two robots, all trials & 0 & 0 & 0 & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 & 0 & 0 & 0 \\
 Deadlocks per trial & 8.4 & 0.0 & 11.6 & 4.9 & 0.0 \\
 Deadlock recovery, s & 0.21 & - & 0.33 & 0.47 & - \\
 Reroutes per trial & 27.4 & 21.8 & 100.2 & 31.2 & 36.4 \\
@@ -402,7 +432,7 @@ B0+ & B0 & 30 & -2.7\% & -15.1 to 5.7\% & 0.45 & 18 \\
 
 \Needspace{10\baselineskip}\subsection{Nominal, 5 robots}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.410\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.413\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} & \textbf{B1} & \textbf{P-} & \textbf{B0+} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -417,7 +447,7 @@ Utilization & 0.92 & 0.92 & 0.92 & 0.93 & 0.92 \\
 Contacts between robots, all trials & 0 & 0 & 0 & 0 & 0 \\
 Contacts with racks, all trials & 0 & 0 & 0 & 0 & 0 \\
 Near misses, all trials & 0 & 0 & 0 & 0 & 0 \\
-Cells held by two robots, all trials & 0 & 0 & 0 & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 & 0 & 0 & 0 \\
 Deadlocks per trial & 1.6 & 0.0 & 2.1 & 1.1 & 0.0 \\
 Deadlock recovery, s & 0.31 & - & 0.35 & 0.17 & - \\
 Reroutes per trial & 4.1 & 2.2 & 12.9 & 4.8 & 3.2 \\
@@ -438,7 +468,7 @@ B0+ & B0 & 30 & 5.3\% & 2.8 to 7.8\% & 0.00034 & 23 \\
 
 \Needspace{10\baselineskip}\subsection{Nominal, 3 robots}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.410\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.118\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.413\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} & \textbf{B1} & \textbf{P-} & \textbf{B0+} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -453,7 +483,7 @@ Utilization & 0.93 & 0.94 & 0.94 & 0.94 & 0.93 \\
 Contacts between robots, all trials & 0 & 0 & 0 & 0 & 0 \\
 Contacts with racks, all trials & 0 & 0 & 0 & 0 & 0 \\
 Near misses, all trials & 0 & 0 & 0 & 0 & 0 \\
-Cells held by two robots, all trials & 0 & 0 & 0 & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 & 0 & 0 & 0 \\
 Deadlocks per trial & 0.5 & 0.0 & 0.6 & 0.3 & 0.0 \\
 Deadlock recovery, s & 0.14 & - & 0.15 & 0.20 & - \\
 Reroutes per trial & 1.3 & 0.6 & 3.4 & 1.4 & 0.8 \\
@@ -474,7 +504,7 @@ B0+ & B0 & 30 & 4.6\% & 2.0 to 7.3\% & 0.0016 & 23 \\
 
 \Needspace{10\baselineskip}\subsection{Blocked aisles, 10 robots}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.635\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.183\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.183\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -489,7 +519,7 @@ Utilization & 0.90 & 0.74 \\
 Contacts between robots, all trials & 0 & 0 \\
 Contacts with racks, all trials & 0 & 0 \\
 Near misses, all trials & 0 & 0 \\
-Cells held by two robots, all trials & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 \\
 Deadlocks per trial & 6.2 & 0.0 \\
 Deadlock recovery, s & 0.21 & - \\
 Reroutes per trial & 29.4 & 18.6 \\
@@ -505,7 +535,7 @@ P & B0 & 10 & 26.8\% & 11.4 to 43.2\% & 0.002 & 10 \\
 
 \Needspace{10\baselineskip}\subsection{Loss 10\%, 10 robots}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.635\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.183\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.183\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -520,7 +550,7 @@ Utilization & 0.90 & 0.91 \\
 Contacts between robots, all trials & 0 & 0 \\
 Contacts with racks, all trials & 0 & 0 \\
 Near misses, all trials & 0 & 0 \\
-Cells held by two robots, all trials & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 \\
 Deadlocks per trial & 7.1 & 0.0 \\
 Deadlock recovery, s & 0.21 & - \\
 Reroutes per trial & 29.7 & 9.6 \\
@@ -536,28 +566,213 @@ P & B0 & 10 & 6.2\% & 3.4 to 9.3\% & 0.0039 & 9 \\
 
 \Needspace{10\baselineskip}\subsection{Loss 30\%, 10 robots}
 
-\textbf{Preliminary:} 7 of 20 trials.
-
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.635\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.183\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.183\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
 \bottomrule \endfoot
-Trials & 4 & 3 \\
+Trials & 10 & 10 \\
 Not finished within 1,200 s & 0 & 0 \\
-Total time, s & 421 & 487 \\
-Mean time per job, s & 208 & 251 \\
-Jobs per hour & 513 & 444 \\
-Distance, m & 2864 & 3254 \\
-Energy, Wh & 92.9 & 105.1 \\
-Utilization & 0.89 & 0.92 \\
+Total time, s & 425 & 468 \\
+Mean time per job, s & 209 & 242 \\
+Jobs per hour & 509 & 462 \\
+Distance, m & 2814 & 3164 \\
+Energy, Wh & 92.8 & 101.9 \\
+Utilization & 0.89 & 0.91 \\
 Contacts between robots, all trials & 0 & 0 \\
 Contacts with racks, all trials & 0 & 0 \\
 Near misses, all trials & 1 & 0 \\
-Cells held by two robots, all trials & 0 & 0 \\
-Deadlocks per trial & 7.2 & 0.0 \\
-Deadlock recovery, s & 0.44 & - \\
-Reroutes per trial & 23.0 & 24.7 \\
+Cells held by two robots, control steps in all trials & 0 & 0 \\
+Deadlocks per trial & 7.5 & 0.0 \\
+Deadlock recovery, s & 0.48 & - \\
+Reroutes per trial & 27.1 & 16.6 \\
+Traffic per robot, kbit/s & 463 & 455 \\
+\end{longtable}}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.134\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.241\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Method} & \textbf{Against} & \textbf{Pairs} & \textbf{Time saved} & \textbf{95\% interval} & \textbf{p} & \textbf{Won} \\ \midrule \endhead
+\bottomrule \endfoot
+P & B0 & 10 & 9.0\% & 5.6 to 11.9\% & 0.0098 & 8 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Loss 50\%, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+Trials & 10 & 10 \\
+Not finished within 1,200 s & 0 & 0 \\
+Total time, s & 427 & 470 \\
+Mean time per job, s & 217 & 246 \\
+Jobs per hour & 507 & 461 \\
+Distance, m & 2772 & 3139 \\
+Energy, Wh & 101.6 & 111.9 \\
+Utilization & 0.91 & 0.92 \\
+Contacts between robots, all trials & 0 & 0 \\
+Contacts with racks, all trials & 0 & 0 \\
+Near misses, all trials & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 \\
+Deadlocks per trial & 8.0 & 0.0 \\
+Deadlock recovery, s & 0.65 & - \\
+Reroutes per trial & 32.1 & 15.9 \\
 Traffic per robot, kbit/s & 464 & 455 \\
+\end{longtable}}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.134\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.241\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Method} & \textbf{Against} & \textbf{Pairs} & \textbf{Time saved} & \textbf{95\% interval} & \textbf{p} & \textbf{Won} \\ \midrule \endhead
+\bottomrule \endfoot
+P & B0 & 10 & 8.9\% & 5.4 to 12.3\% & 0.0039 & 9 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Partition, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+Trials & 10 & 10 \\
+Not finished within 1,200 s & 1 & 0 \\
+Total time, s & 517 & 511 \\
+Mean time per job, s & 228 & 262 \\
+Jobs per hour & 456 & 425 \\
+Distance, m & 2926 & 3273 \\
+Energy, Wh & 100.3 & 102.6 \\
+Utilization & 0.90 & 0.90 \\
+Contacts between robots, all trials & 0 & 0 \\
+Contacts with racks, all trials & 0 & 0 \\
+Near misses, all trials & 8 & 8 \\
+Cells held by two robots, control steps in all trials & 22291 & 40 \\
+Deadlocks per trial & 39.0 & 0.0 \\
+Deadlock recovery, s & 0.31 & - \\
+Reroutes per trial & 98.0 & 51.8 \\
+Traffic per robot, kbit/s & 454 & 447 \\
+\end{longtable}}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.114\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.133\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.114\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.180\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.251\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.104\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.104\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Method} & \textbf{Against} & \textbf{Pairs} & \textbf{Time saved} & \textbf{95\% interval} & \textbf{p} & \textbf{Won} \\ \midrule \endhead
+\bottomrule \endfoot
+P & B0 & 10 & -3.2\% & -39.0 to 17.3\% & 0.084 & 9 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Robot failure, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+Trials & 10 & 10 \\
+Not finished within 1,200 s & 5 & 4 \\
+Total time, s & 869 & 837 \\
+Mean time per job, s & 256 & 295 \\
+Jobs per hour & 285 & 286 \\
+Distance, m & 2858 & 3202 \\
+Energy, Wh & 132.4 & 131.4 \\
+Utilization & 0.71 & 0.77 \\
+Contacts between robots, all trials & 0 & 0 \\
+Contacts with racks, all trials & 0 & 0 \\
+Near misses, all trials & 3 & 1 \\
+Cells held by two robots, control steps in all trials & 0 & 0 \\
+Deadlocks per trial & 6.8 & 0.0 \\
+Deadlock recovery, s & 0.24 & - \\
+Reroutes per trial & 33.1 & 23.3 \\
+Traffic per robot, kbit/s & 394 & 391 \\
+\end{longtable}}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.113\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.132\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.113\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.186\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.103\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.103\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Method} & \textbf{Against} & \textbf{Pairs} & \textbf{Time saved} & \textbf{95\% interval} & \textbf{p} & \textbf{Won} \\ \midrule \endhead
+\bottomrule \endfoot
+P & B0 & 10 & -22.8\% & -66.0 to 19.2\% & 0.82 & 5 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Low battery, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.638\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+Trials & 10 & 10 \\
+Not finished within 1,200 s & 0 & 0 \\
+Total time, s & 425 & 708 \\
+Mean time per job, s & 212 & 345 \\
+Jobs per hour & 509 & 306 \\
+Distance, m & 2815 & 3488 \\
+Energy, Wh & 86.5 & 109.8 \\
+Utilization & 0.89 & 0.57 \\
+Contacts between robots, all trials & 0 & 0 \\
+Contacts with racks, all trials & 0 & 0 \\
+Near misses, all trials & 0 & 0 \\
+Cells held by two robots, control steps in all trials & 0 & 0 \\
+Deadlocks per trial & 9.0 & 0.0 \\
+Deadlock recovery, s & 0.20 & - \\
+Reroutes per trial & 30.1 & 13.5 \\
+Traffic per robot, kbit/s & 462 & 434 \\
+\end{longtable}}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.133\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.246\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Method} & \textbf{Against} & \textbf{Pairs} & \textbf{Time saved} & \textbf{95\% interval} & \textbf{p} & \textbf{Won} \\ \midrule \endhead
+\bottomrule \endfoot
+P & B0 & 10 & 39.9\% & 37.8 to 41.9\% & 0.002 & 10 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Coordinator failure, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.779\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.221\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure (mean unless stated)} & \textbf{B1} \\ \midrule \endhead
+\bottomrule \endfoot
+Trials & 10 \\
+Not finished within 1,200 s & 10 \\
+Total time, s & 1200 \\
+Mean time per job, s & 57 \\
+Jobs per hour & 39 \\
+Distance, m & 467 \\
+Energy, Wh & 140.8 \\
+Utilization & 1.00 \\
+Contacts between robots, all trials & 0 \\
+Contacts with racks, all trials & 0 \\
+Near misses, all trials & 0 \\
+Cells held by two robots, control steps in all trials & 0 \\
+Deadlocks per trial & 0.9 \\
+Deadlock recovery, s & 0.13 \\
+Reroutes per trial & 3.9 \\
+Traffic per robot, kbit/s & 453 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Nominal, 20 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.540\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.153\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.153\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.153\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure (mean unless stated)} & \textbf{P} & \textbf{B0} & \textbf{B1} \\ \midrule \endhead
+\bottomrule \endfoot
+Trials & 8 & 8 & 8 \\
+Not finished within 1,200 s & 0 & 7 & 0 \\
+Total time, s & 531 & 1140 & 707 \\
+Mean time per job, s & 263 & 311 & 338 \\
+Jobs per hour & 815 & 286 & 622 \\
+Distance, m & 6126 & 5530 & 6614 \\
+Energy, Wh & 211.8 & 339.1 & 266.9 \\
+Utilization & 0.87 & 0.94 & 0.87 \\
+Contacts between robots, all trials & 0 & 0 & 0 \\
+Contacts with racks, all trials & 0 & 0 & 0 \\
+Near misses, all trials & 0 & 0 & 1 \\
+Cells held by two robots, control steps in all trials & 0 & 0 & 0 \\
+Deadlocks per trial & 38.2 & 0.0 & 76.2 \\
+Deadlock recovery, s & 0.37 & - & 1.77 \\
+Reroutes per trial & 178.5 & 1085.2 & 848.0 \\
+Traffic per robot, kbit/s & 1147 & 1009 & 1380 \\
+\end{longtable}}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.133\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.246\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Method} & \textbf{Against} & \textbf{Pairs} & \textbf{Time saved} & \textbf{95\% interval} & \textbf{p} & \textbf{Won} \\ \midrule \endhead
+\bottomrule \endfoot
+P & B0 & 8 & 52.1\% & 44.6 to 56.8\% & 0.0078 & 8 \\
+P & B1 & 8 & 23.8\% & 18.8 to 29.5\% & 0.0078 & 8 \\
 \end{longtable}}
 
 \Needspace{10\baselineskip}\subsection{Every trial}
@@ -743,17 +958,159 @@ Slowest & 442 & 483 \\
 
 \textbf{Loss 30\%, 10 robots}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.362\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.319\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.319\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Seed} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
 \bottomrule \endfoot
 1 & 428 & 484 \\
 2 & 425 & 482 \\
 3 & 420 & 494 \\
-4 & 411 & - \\
-Median & 422 & 484 \\
-Fastest & 411 & 482 \\
-Slowest & 428 & 494 \\
+4 & 411 & 439 \\
+5 & 427 & 466 \\
+6 & 474 & 474 \\
+7 & 424 & 424 \\
+8 & 417 & 464 \\
+9 & 410 & 479 \\
+10 & 417 & 476 \\
+Median & 422 & 475 \\
+Fastest & 410 & 424 \\
+Slowest & 474 & 494 \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Loss 50\%, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Seed} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 432 & 475 \\
+2 & 449 & 474 \\
+3 & 430 & 522 \\
+4 & 412 & 452 \\
+5 & 425 & 455 \\
+6 & 447 & 442 \\
+7 & 391 & 448 \\
+8 & 416 & 479 \\
+9 & 427 & 506 \\
+10 & 437 & 445 \\
+Median & 429 & 465 \\
+Fastest & 391 & 442 \\
+Slowest & 449 & 522 \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Partition, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Seed} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 435 & 539 \\
+2 & 448 & 494 \\
+3 & 422 & 527 \\
+4 & 1200 (*) & 462 \\
+5 & 429 & 516 \\
+6 & 438 & 475 \\
+7 & 447 & 610 \\
+8 & 425 & 475 \\
+9 & 448 & 494 \\
+10 & 474 & 517 \\
+Median & 443 & 505 \\
+Fastest & 422 & 462 \\
+Slowest & 1200 & 610 \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Robot failure, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.335\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.323\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Seed} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 518 & 1200 (*) \\
+2 & 598 & 1200 (*) \\
+3 & 1200 (*) & 654 \\
+4 & 552 & 607 \\
+5 & 1200 (*) & 534 \\
+6 & 518 & 583 \\
+7 & 501 & 1200 (*) \\
+8 & 1200 (*) & 618 \\
+9 & 1200 (*) & 569 \\
+10 & 1200 (*) & 1200 (*) \\
+Median & 899 & 636 \\
+Fastest & 501 & 534 \\
+Slowest & 1200 & 1200 \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Low battery, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Seed} & \textbf{P} & \textbf{B0} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 426 & 761 \\
+2 & 429 & 732 \\
+3 & 402 & 698 \\
+4 & 416 & 671 \\
+5 & 435 & 674 \\
+6 & 472 & 764 \\
+7 & 426 & 661 \\
+8 & 402 & 700 \\
+9 & 408 & 737 \\
+10 & 433 & 684 \\
+Median & 426 & 699 \\
+Fastest & 402 & 661 \\
+Slowest & 472 & 764 \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Coordinator failure, 10 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.447\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.553\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Seed} & \textbf{B1} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 1200 (*) \\
+2 & 1200 (*) \\
+3 & 1200 (*) \\
+4 & 1200 (*) \\
+5 & 1200 (*) \\
+6 & 1200 (*) \\
+7 & 1200 (*) \\
+8 & 1200 (*) \\
+9 & 1200 (*) \\
+10 & 1200 (*) \\
+Median & 1200 \\
+Fastest & 1200 \\
+Slowest & 1200 \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Nominal, 20 robots}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.234\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.286\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.234\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Seed} & \textbf{P} & \textbf{B0} & \textbf{B1} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & 513 & 1200 (*) & 635 \\
+2 & 494 & 1200 (*) & 611 \\
+3 & 520 & 1200 (*) & 683 \\
+4 & 527 & 1200 (*) & 610 \\
+5 & 569 & 1200 (*) & 716 \\
+6 & 584 & 1200 (*) & 877 \\
+7 & 523 & 720 & 863 \\
+8 & 523 & 1200 (*) & 659 \\
+Median & 523 & 1200 & 671 \\
+Fastest & 494 & 720 & 610 \\
+Slowest & 584 & 1200 & 877 \\
 \end{longtable}}
 
 \Needspace{16\baselineskip}\section{Other simulations}
@@ -794,9 +1151,9 @@ open floor, 12 robots swap sides & 0\% & 60.0 \\
 
 \Needspace{10\baselineskip}\subsection{Learned priorities}
 
-Training with 10 robots, 4 of 5 generations. Each tries 12 sets of weights on three new seeds. The best of 12 always looks good by luck, so only the test on 20 unseen seeds counts.
+Training with 10 robots, 5 of 5 generations. Each tries 12 sets of weights on three new seeds. The best of 12 always looks good by luck, so only the test on 20 unseen seeds counts.
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.275\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.366\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.360\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.275\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.366\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.359\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Generation} & \textbf{Best saving, s} & \textbf{Mean saving, s} \\ \midrule \endhead
 \bottomrule \endfoot
@@ -804,11 +1161,10 @@ Training with 10 robots, 4 of 5 generations. Each tries 12 sets of weights on th
 2 & 15.4 & 7.8 \\
 3 & -1.8 & -9.3 \\
 4 & 9.6 & 1.6 \\
+5 & 13.0 & 3.5 \\
 \end{longtable}}
 
-\Needspace{8\baselineskip}
-
-\textbf{The test has not run yet, so no benefit is claimed.}
+\textbf{Test on 20 unseen seeds:} mean saving 4.0 s, standard deviation 22.8 s, faster in 11.
 
 \Needspace{10\baselineskip}\subsection{Single measurements}
 
@@ -924,14 +1280,14 @@ E9.6 & Live dashboard, 4 people, blocked cells and a breakdown, about 500 snapsh
 
 \textbf{Phase 11: central baseline}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.132\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.868\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.133\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.867\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{ID} & \textbf{Result} \\ \midrule \endhead
 \bottomrule \endfoot
 E11.1 & B1 during development, 10 robots, seeds 101-105, total: first version 500 s; priorities from the plan 495 s; separate message numbering per robot 462 s; priorities may fall 468 s; no aisle locks 473 s. The fourth version was kept \\
 E11.2 & Mutual exclusion still holds when priorities may fall: 300 random protocol runs \\
 E11.3 & With the learned policy switched off, the final code repeats an evaluation trial exactly, in every metric \\
-E11.4 & Preliminary results, regenerated while the evaluation runs \\
+E11.4 & Results of all 624 trials \\
 E11.5 & Slowest auction-only trial with 10 robots: seed 27, 1191 s and 503 reroutes, the same behaviour as E7.8. Kept in the data \\
 E11.6 & A robot that restarts 40 cm from a cell centre got stuck at a corner; two of four start positions failed before the fix, none after \\
 E11.7 & After that fix, two evaluation trials (proposed seed 1, stop-and-wait seed 2, 10 robots) gave identical metrics \\

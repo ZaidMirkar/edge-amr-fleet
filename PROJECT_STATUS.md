@@ -2,8 +2,8 @@
 
 Last updated: 2026-12-30
 
-**Current phase:** 11 (experiments): all 450 trials with 3, 5 and 10 robots are done, the trials with disturbances and 20 robots
-are running. 12 (documentation) matches the present software; its results are updated when the trials finish.
+**All 12 phases are complete.** All 624 trials of the evaluation are done, and paper and report contain the final data. Open: author names,
+licence, and everything that needs real hardware.
 
 | Phase | Status |
 |---|---|
@@ -17,17 +17,15 @@ are running. 12 (documentation) matches the present software; its results are up
 | 8 Battery and failure recovery | Complete |
 | 9 Dashboard | Complete, with a 3D view. Physics of people, obstacles and drawing corrected (phase 9 document, section 6) |
 | 10 Integration | Complete on one computer. Scripts for Windows (`.bat`), macOS and Linux (`.sh`) |
-| 11 Experiments | Running. `python -m experiments.evaluate --list` shows how many trials are done |
+| 11 Experiments | Complete: 624 trials, plus 20 repeats after a fault was corrected (E12.R2) |
 | 12 Testing, documentation, deployment | First version. ROS 2, Docker and hardware steps are not verified |
-| Research paper | Complete in LaTeX. Final for 3 to 10 robots, preliminary for the rest |
+| Research paper | Complete in LaTeX. Final data. Author names are missing |
 | GitHub | Uploaded to a private repository. Checks pass on Windows, macOS and Linux. A licence has to be chosen by the owner |
 
 ## Next
 
-1. Let the evaluation and the training of the learned policy finish.
-2. Run `documentation/latex/build.sh` and read the paper again: the text around the numbers may need changes.
-3. Choose a licence and add it as `LICENSE`.
-4. Fill in the author names in `paper.tex` and `report.tex`.
+1. Choose a licence and add it as `LICENSE`.
+2. Fill in the author names in `paper.tex` and `report.tex`.
 
 ## Rules that must not drift
 
@@ -50,10 +48,11 @@ Verify each phase, then continue to the next without waiting. `./check.sh` (`che
 - Docker or a Linux machine is not available (needed to verify ROS2 in Phase 12).
 - Windows and Linux: setup and all tests pass on GitHub (2026-12-30). Nobody has used the dashboard there by hand yet.
 
-## Known limitation found in the code review (2026-12-30)
+## Known limitations (2026-12-30)
 
 - A robot remembers an old waiting circle, so a second deadlock may be reported before it has lasted 1 s. The victim then backs away too early.
-- Fixing it changes normal trials, so the code was not altered while the evaluation runs.
+- Fixing it changes normal trials, so the evaluated code was not altered.
+- Near a broken robot that nobody removes, other robots can block each other for good (E12.R5). Clear the robot, or use `Repair` in the dashboard.
 
 ## Changes to the plan
 

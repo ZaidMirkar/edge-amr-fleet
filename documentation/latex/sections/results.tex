@@ -28,7 +28,15 @@ bound is \ContactBound{} contacts per robot-hour, under the simulator's assumpti
 \begin{table}[htbp]\centering\small\input{generated/layouts}
 \caption{Proposed method in each warehouse layout, one run each. This shows where the fleet works and compares nothing}\end{table}
 
-\textbf{Fleet size.} The saving against stop-and-wait exists with 3, 5 and 10 robots. Against the central planner a difference was
-found only with 10 robots.
+\textbf{Fleet size.} The saving against stop-and-wait exists at every size. With 20 robots stop-and-wait finished only 1 of 8 trials.
+Against the central planner a difference was found with 10 and 20 robots.
+
+\textbf{Network split.} The original trials revealed a fault: one fleet never finished. After the correction the same seeds gave 10.4\% less time
+than stop-and-wait (5.6 to 15.3\%), and all trials finished (E12.R4).
+
+\textbf{Broken robot.} 5 of 10 trials of the proposed method did not finish, and 4 of 10 with stop-and-wait. In three of the five, the robot stood
+on the pickup or drop cell of the last job. In two, other robots blocked each other near it. This weakness remains.
+
+\textbf{Lost coordinator.} The central planner delivered 130 of 600 jobs after its coordinator lost the radio.
 
 \textbf{Learned policy.} \LearningText

@@ -18,7 +18,7 @@ that needs no messages. Claims and acknowledgements are part of the periodic sta
 one. We compare the method in simulation with stop-and-wait traffic rules, with each half of the method alone, and with a
 central prioritized planner, on identical seeds. With 10 robots, the largest fleet with 30 seeds, it needed \TotalPvsS{} less time than stop-and-wait (95\%
 interval \TotalPvsSCI) and \TotalPvsC{} less than the central planner (\TotalPvsCCI). Our goal of 20\% against stop-and-wait
-\TargetVerdict. There were \OurContacts{} contacts in \OurHours{} simulated robot-hours of the proposed method. No physical robot
+\TargetVerdict{} at this size. A robot that broke down for good stopped both the proposed method and stop-and-wait in about half of the trials. There were \OurContacts{} contacts in \OurHours{} simulated robot-hours of the proposed method. No physical robot
 was used. \textbf{\DataStatus.}
 \end{abstract}
 
@@ -180,8 +180,8 @@ delivery. The methods, measures and the 20\% goal were fixed before any result e
 \textbf{Tuning.} Settings were chosen on seeds from 101, which the evaluation does not use. The proposed method got more tuning than
 stop-and-wait. The central planner was improved over several versions.
 
-\textbf{Status.} \DataStatus. \Pending{} Trials enter the data when they finish. While the run is incomplete, trials still in
-progress are missing, and these tend to be slow ones.
+\textbf{Status.} \DataStatus. \Pending{} The trials used the software before its final review, whose corrections
+change only trials with a network split.
 
 \section{Results}\label{sec:results}
 \begin{figure*}[t]\centering
@@ -221,16 +221,30 @@ aisle. Part of the mean advantage therefore comes from avoiding rare, very slow 
 \RateP{} instead of \RateC\,kbit/s per robot. A stronger central planner could reverse this. We conclude only that this fleet did
 not need a center to match a reasonable one.
 
-\textbf{Fleet size.} Table~\ref{tab:sizes} compares 3, 5 and 10 robots. The saving against stop-and-wait exists at every size. Against
-the central planner a difference was found only with 10 robots. With 3 and 5 robots the intervals include zero.
+\textbf{Fleet size.} Table~\ref{tab:sizes} compares the fleet sizes. The saving against stop-and-wait exists at every size. Against
+the central planner a difference was found with 10 and 20 robots. With 3 and 5 robots the intervals include zero. With 20 robots
+stop-and-wait finished only 1 of 8 trials. The other 7 enter with the time limit, so the true saving is probably larger. The goal of 20\% was
+thus passed only in this dense case, with 8 seeds.
 
 \textbf{Safety.} The proposed method had \OurContacts{} contacts with robots or racks and \OurNear{} near misses in \OurTrials{}
 trials, or \OurHours{} robot-hours. With no contact observed, the rule of three bounds the rate at \ContactBound{} per
-robot-hour (95\%), under the simulator's assumptions. Over all methods there were \AllContacts{} contacts, and two robots in
-contact by radio never held the same cell (\DoubleHolds{} cases).
+robot-hour (95\%), under the simulator's assumptions. Over all methods there were \AllContacts{} contacts. Without a network
+split, two robots in contact by radio never held the same cell.
 
-\textbf{Other conditions.} Table~\ref{tab:conditions} lists the conditions with at least five pairs so far.
-Section~\ref{sec:setup} names the missing ones.
+\textbf{Other conditions.} Table~\ref{tab:conditions} lists them. Message loss up to 50\% did not remove the advantage.
+With one robot broken down for good, neither method was reliable: 5 of 10 trials of the proposed method and 4 of 10 with
+stop-and-wait did not finish. We replayed the five. In three, the broken robot stood on the pickup or drop cell of the last job. In two,
+other robots blocked each other near it, which our deadlock rule did not resolve.
+When the coordinator of the central planner lost its radio, none of 10 trials finished and 130 of 600 jobs were delivered.
+
+\textbf{Network split.} A split of 60\,s exposed a fault. The argument of Section~\ref{sec:row} holds only in contact, and during
+the split two robots could take the same cell. Our software had no rule for giving it back afterwards. This happened in 4 of 10 trials of the
+proposed method. There was no contact, but one fleet blocked itself and never finished. Now the robot that is not in the cell gives it up, or, if neither
+is, the one with the weaker claim. We repeated this condition with the corrected software and the same seeds: all trials finished, with 10.4\% less
+time than stop-and-wait (5.6 to 15.3\%). Table~\ref{tab:conditions} keeps the original trials. The repeat was made after seeing the
+result and should be read as a check of the correction, not as an independent test.
+
+\textbf{Learned priorities.} We also tuned seven weights of the claim scores with the cross-entropy method. \LearningText
 
 \textbf{Other layouts.} Table~\ref{tab:layouts} shows one run in each of nine halls, from a small one with three aisles to one of
 57\,m, and one in which every lane is a single robot wide. In all nine halls every job was delivered without contact. With one run

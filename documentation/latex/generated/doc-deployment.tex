@@ -94,6 +94,7 @@ Drive a robot by hand to every corner and repeat. Robots are treated as silent a
 \begin{Verbatim}[commandchars=\\\{\}]
 sudo apt install python3-numpy python3-yaml python3-msgpack python3-pip
 sudo git clone \textless{}your copy of this project\textgreater{} /opt/edge-amr-fleet \&\& cd /opt/edge-amr-fleet
+sudo chown -R \textquotedbl{}\$USER\textquotedbl{} .             \# colcon writes into this folder
 sudo pip install --break-system-packages --no-deps -e .
 source /opt/ros/jazzy/setup.bash
 cd ros2\_ws \&\& colcon build \&\& source install/setup.bash
@@ -101,6 +102,8 @@ ros2 launch edge\_amr agent.launch.py robot:=R01
 \end{Verbatim}
 
 Addresses are in \texttt{ros2\_\allowbreak{}ws/\allowbreak{}src/\allowbreak{}edge\_\allowbreak{}amr/\allowbreak{}config/\allowbreak{}fleet.\allowbreak{}yaml}. System packages are used on purpose, so that ROS and this project share one NumPy. The robot code's tests pass with NumPy 1.26.4, PyYAML 6.0.1 and msgpack 1.0.3.
+
+The topics are in the namespace of the robot, for example \texttt{/\allowbreak{}R01/\allowbreak{}odom}.
 
 {\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.515\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.236\linewidth-2\tabcolsep}@{}}
 \toprule
@@ -132,11 +135,11 @@ The lidar must sit at the robot's centre and face forward, because the adapter a
 
 Do not skip a stage. Keep a person at the hardware stop throughout.
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.129\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.383\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.488\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.126\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.375\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.498\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Stage} & \textbf{Setup} & \textbf{Go on when} \\ \midrule \endhead
 \bottomrule \endfoot
-1 & Wheels off the ground & Wheels turn the right way. They stop when the agent is killed and when odometry is unplugged \\
+1 & Wheels off the ground & Wheels turn the right way. They stop when the agent is killed when odometry is unplugged and when the lidar is unplugged \\
 2 & One robot, \texttt{cruise\_\allowbreak{}speed: 0.\allowbreak{}3}, open floor & It stops before a box placed in its way, 20 of 20 times \\
 3 & One robot, all routes & It never touches a rack, and the position error is below 5 cm \\
 4 & Two robots, 0.3 m/s, head-on and crossing & One always gives way \\
@@ -148,7 +151,7 @@ Do not skip a stage. Keep a person at the hardware stop throughout.
 \Needspace{16\baselineskip}\section{Watch the resources}
 
 \begin{Verbatim}[commandchars=\\\{\}]
-top -p \$(pgrep -f edge\_amr)         \# CPU and memory
+top -p \$(pgrep -d, -f edge\_amr)       \# CPU and memory
 vcgencmd measure\_temp               \# Raspberry Pi
 tegrastats                          \# Jetson
 \end{Verbatim}

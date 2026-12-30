@@ -1,6 +1,6 @@
 \chapter{Phase 11: Experiments}
 
-\begin{quote}\textbf{Status: running.} The main evaluation and the training of the learned policy are not finished. The PDF report and the result tables say how many trials they contain.\end{quote}
+\begin{quote}\textbf{Status: complete.} 624 trials, the training and test of the learned policy, and 20 repeats after a correction.\end{quote}
 
 \Needspace{16\baselineskip}\section{What this phase delivers}
 
@@ -37,6 +37,16 @@ One coordinator knows the reported state of all robots, assigns jobs and plans t
 
 Seven weights adjust claim scores and two planning weights. The cross-entropy method draws 12 candidates per generation, keeps the best 4 and repeats this 5 times. A contact makes a candidate useless. All zeros give the classical method.
 
+Result on 20 unseen seeds: 0.8\% less time (95\% interval \ensuremath{-}1.6 to 3.1), so no measurable gain. It stays switched off.
+
+\Needspace{16\baselineskip}\section{What the disturbances showed}
+
+\begin{itemize}
+\item \textbf{Radio split.} One of 10 runs of the proposed method never finished, because two robots kept holding the same cell afterwards. The fault was corrected and the condition repeated (\texttt{documentation/\allowbreak{}results/\allowbreak{}partition-fixed.\allowbreak{}csv}): 10.4\% less time than stop-and-wait (5.6 to 15.3), all runs finished. The main tables keep the original trials.
+\item \textbf{Broken robot.} 5 of 10 runs did not finish (stop-and-wait: 4). In seeds 5, 9 and 10 the robot stood on the pickup or drop cell of the last job, which no program can solve. In seeds 3 and 8 other robots blocked each other near it. That weakness remains.
+\item \textbf{Lost coordinator.} Without its coordinator, the central planner delivered 130 of 600 jobs.
+\end{itemize}
+
 \Needspace{16\baselineskip}\section{File by file}
 
 {\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.366\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.634\linewidth-2\tabcolsep}@{}}
@@ -61,7 +71,7 @@ Seven weights adjust claim scores and two planning weights. The cross-entropy me
 \Needspace{16\baselineskip}\section{Known limits}
 
 \begin{itemize}
-\item While the evaluation runs, trials still in progress are missing. These tend to be slow ones, so early numbers may look slightly too good.
+\item The 624 trials used the code before the final review. The review's corrections do not change trials without a radio split (E12.R3).
 \item The methods were compared on one map. Other layouts have one run each, with the proposed method only. The proposed method was tuned more than stop-and-wait.
 \item Operator actions such as repairing a robot are not part of the evaluation.
 \end{itemize}

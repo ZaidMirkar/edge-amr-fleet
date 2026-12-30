@@ -88,7 +88,7 @@ All on tuning seeds from 101, never on evaluation seeds. 6 jobs per robot. "Tota
 | E11.1 | B1 during development, 10 robots, seeds 101-105, total: first version 500 s; priorities from the plan 495 s; separate message numbering per robot 462 s; priorities may fall 468 s; no aisle locks 473 s. The fourth version was kept | Historical |
 | E11.2 | Mutual exclusion still holds when priorities may fall: 300 random protocol runs | `pytest tests/test_right_of_way.py` |
 | E11.3 | With the learned policy switched off, the final code repeats an evaluation trial exactly, in every metric | Trial P, 10 robots, seed 1 |
-| E11.4 | Preliminary results, regenerated while the evaluation runs | `python -m experiments.analyze`, `documentation/results/` |
+| E11.4 | Results of all 624 trials | `python -m experiments.analyze`, `documentation/results/` |
 | E11.5 | Slowest auction-only trial with 10 robots: seed 27, 1191 s and 503 reroutes, the same behaviour as E7.8. Kept in the data | `trials.csv` |
 | E11.6 | A robot that restarts 40 cm from a cell centre got stuck at a corner; two of four start positions failed before the fix, none after | `pytest tests/test_coordination.py -k restarts` |
 | E11.7 | After that fix, two evaluation trials (proposed seed 1, stop-and-wait seed 2, 10 robots) gave identical metrics | Repeat the trial and compare with `trials.csv` |
@@ -104,6 +104,9 @@ All on tuning seeds from 101, never on evaluation seeds. 6 jobs per robot. "Tota
 | E12.2 | The ROS 2 node's own code runs against stand-in ROS modules and stops the wheels when odometry falls silent. Real ROS 2 was not available | `pytest tests/test_ros_convert.py` |
 | E12.R1 | Code review by area after the evaluation had started. About 40 faults found and fixed, most of them in the handling of wrong messages, restarts, start-up and the dashboard. Each serious one has a test | `git log`, `./check.sh` |
 | E12.R2 | **Found by the evaluation itself:** after a 60 s radio split, two robots could both hold a cell and neither gave it back. Proposed method, 10 robots, first 8 partition seeds: 4 affected (seeds 2, 4, 7, 8), for 481, 21658, 109 and 43 control steps. No contact, but seed 4 never finished. With `ClaimBook.settle` the same four trials have 0, 2, 1 and 0 steps, and seed 4 finishes after 452 s | `trials.csv` (code before the fix); `pytest tests/test_right_of_way.py -k split` |
+| E12.R4 | Radio split repeated with the corrected code, both methods, seeds 1-10: 10.4% less time than stop-and-wait (95% interval 5.6 to 15.3, p = 0.006), all runs finished, no contact. Before the fix: -3.2% (-39.0 to 17.3), one unfinished. Cells held twice: 3 control steps instead of 22,291 | `python -m experiments.evaluate --only partition --out FILE`, `partition-fixed.csv` |
+| E12.R5 | Why 5 of 10 runs with a broken robot do not finish: in seeds 5, 9 and 10 it stands on the pickup or drop cell of the last job; in seeds 3 and 8 other robots block each other near it. Not solved | Replay of the five trials to 620 s |
+| E12.R6 | Learned policy on seeds 401-420: 0.8% less time (-1.6 to 3.1, p = 0.64). No measurable gain | `learning-test.csv` |
 | E12.R3 | The fixes do not change a trial without radio split: proposed 10 robots seed 1 and central 5 robots seed 3 repeat exactly | Repeat the trial and compare with `trials.csv` |
 
 ## Decisions

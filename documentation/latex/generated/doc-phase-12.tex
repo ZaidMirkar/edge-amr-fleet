@@ -18,14 +18,14 @@ No result of the main evaluation is typed into these files by hand. \texttt{buil
 
 \Needspace{16\baselineskip}\section{What is verified and what is not}
 
-{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.439\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.561\linewidth-2\tabcolsep}@{}}
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.378\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.622\linewidth-2\tabcolsep}@{}}
 \toprule
 \textbf{Part} & \textbf{State} \\ \midrule \endhead
 \bottomrule \endfoot
-Robot software, simulator, dashboard & Tested on one Mac \\
+Robot software, simulator, dashboard & Used on one Mac. All tests also pass on Windows, Linux and macOS on GitHub \\
 ROS 2 adapter & Its code ran against stand-in modules only. Real ROS 2 was not available \\
 Docker files & Never built \\
-Checks on GitHub & Never run, because the project has not been uploaded yet \\
+Checks on GitHub & Pass on all three systems since 2026-12-30. The first run found a test that failed on Windows only \\
 Raspberry Pi and Jetson steps & Never run \\
 \end{longtable}}
 

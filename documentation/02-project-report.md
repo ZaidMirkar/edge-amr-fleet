@@ -166,12 +166,13 @@ proof that every deadlock is resolved.
 
 A trial that needs more than 1,200 simulated seconds counts as not finished and enters with 1,200 s. Disturbances have 10 seeds and
 20 robots have 8, because of the simulation time. The evaluation runs frozen copies of the code: one for the first 450
-trials and a corrected one for the rest (E11.9). Repeated trials gave identical numbers with both.
+trials and a corrected one for the rest (E11.9). Repeated trials gave identical numbers with both. The corrections of
+the final review came later and change only trials with a radio split.
 
 ## 15. Performance evaluation
 
 <!-- latex: sections/results -->
-The numbers change while the evaluation is running, so they are not copied here. See the [result tables](results/tables.md), the
+See the [result tables](results/tables.md), the
 [charts](results/), the [PDF report](latex/report.pdf) or the [paper](latex/paper.pdf). `documentation/latex/build.sh` refreshes
 them all.
 <!-- /latex -->
@@ -179,7 +180,9 @@ them all.
 ## 16. Limitations
 
 - **Simulation only.** Sensors, wheels, radio and people are models. Real robots are likely to do worse.
-- The goal of 20% less time than stop-and-wait was not reached with 3, 5 or 10 robots. Section 15 says what was measured.
+- The goal of 20% less time than stop-and-wait was not reached with 3, 5 or 10 robots, only with 20. Section 15 says what was measured.
+- A broken robot that nobody removes can keep the fleet from finishing: 5 of 10 runs. In two of them other robots blocked each other near it.
+- The radio split revealed a fault that was corrected after the evaluation. The original trials stay in the tables (E12.R2).
 - Actions of the operator, such as repairing a robot, are covered by tests and a random stress test, not by the main evaluation. One
   fault was found there and corrected (phase 6 document, section 9).
 - Safety rests on assumptions: brakes work as modelled, lidar sees the obstacle, nothing drives into a stopped robot, and

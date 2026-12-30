@@ -6,26 +6,26 @@ This document lists everything that was run: the automated tests, every trial of
 
 ## 1. Automated tests
 
-**213 of 213 tests passed** in the last recorded run of `./check.sh`. A test marked with a number of cases runs once for each set of inputs.
+**279 of 279 tests passed** in the last recorded run of `./check.sh`. A test marked with a number of cases runs once for each set of inputs.
 
 | Area | Covers | Passed | Seconds |
 |---|---|---|---|
-| Robot software | localization, perception, shield, tracker, explanations | 18 / 18 | 21 |
-| Communication | packets, stale messages, silent peers, radio model, UDP | 17 / 17 | 3 |
-| Coordination | whole robots meeting in the warehouse | 20 / 20 | 84 |
-| Foundations | settings, random numbers, clocks, geometry | 18 / 18 | 2 |
-| Separate processes | real processes and real network sockets | 4 / 4 | 10 |
-| Environment | floor plan, zones, stations, all layout files | 20 / 20 | 1 |
-| Guides | the examples printed in the documents | 13 / 13 | 13 |
-| Learning | the learned policy cannot break safety | 2 / 2 | 101 |
-| Operator and dashboard | emergency stop, zones, live controls, gateway | 10 / 10 | 72 |
-| People | walking around racks, obstacles and robots | 12 / 12 | 24 |
-| Planning | A*, D* Lite and SIPP against slow but simple reference methods | 11 / 11 | 9 |
-| Right-of-way | claims, deadlocks, prediction, ORCA | 15 / 15 | 11 |
-| ROS 2 conversions | with stand-in ROS modules; ROS 2 was not available | 5 / 5 | 0 |
-| Simulator | motion, collisions, battery, sensors, repeatability | 26 / 26 | 10 |
+| Robot software | localization, perception, shield, tracker, explanations | 35 / 35 | 13 |
+| Communication | packets, stale messages, silent peers, radio model, UDP | 19 / 19 | 2 |
+| Coordination | whole robots meeting in the warehouse | 20 / 20 | 41 |
+| Foundations | settings, random numbers, clocks, geometry | 22 / 22 | 1 |
+| Separate processes | real processes and real network sockets | 17 / 17 | 10 |
+| Environment | floor plan, zones, stations, all layout files | 20 / 20 | 0 |
+| Guides | the examples printed in the documents | 13 / 13 | 7 |
+| Learning | the learned policy cannot break safety | 2 / 2 | 49 |
+| Operator and dashboard | emergency stop, zones, live controls, gateway | 26 / 26 | 51 |
+| People | walking around racks, obstacles and robots | 13 / 13 | 14 |
+| Planning | A*, D* Lite and SIPP against slow but simple reference methods | 11 / 11 | 3 |
+| Right-of-way | claims, deadlocks, prediction, ORCA | 19 / 19 | 6 |
+| ROS 2 conversions | with stand-in ROS modules; ROS 2 was not available | 11 / 11 | 0 |
+| Simulator | motion, collisions, battery, sensors, repeatability | 27 / 27 | 4 |
 | Operating systems | Windows, macOS, Linux: stopping programs, sockets, scripts | 6 / 6 | 1 |
-| Jobs and energy | record merging, auction, charging, failures | 16 / 16 | 242 |
+| Jobs and energy | record merging, auction, charging, failures | 18 / 18 | 128 |
 
 The time depends on how busy the computer is.
 
@@ -51,6 +51,8 @@ The time depends on how busy the computer is.
 | Decision text comes from values | passed |
 | Hardware template does not pretend to work | passed |
 | Actions through the actuator command | passed |
+| Wrong types are refused on arrival (16 cases) | passed |
+| Unheard decisions do not pile up | passed |
 
 ### Communication: `tests/test_communication.py`
 
@@ -69,6 +71,8 @@ The time depends on how busy the computer is.
 | Udp loopback and dead peer | passed |
 | Floats survive exactly | passed |
 | Clock drift and a bad first impression do not cut a peer off | passed |
+| An impossible port is refused | passed |
+| A robot that restarts and falls silent is still missed | passed |
 
 ### Coordination: `tests/test_coordination.py`
 
@@ -104,6 +108,8 @@ The time depends on how busy the computer is.
 | Raycast grid known distances | passed |
 | Raycast grid matches fine stepping | passed |
 | Raycast discs | passed |
+| Numbers that are no numbers are rejected (3 cases) | passed |
+| Repeated section and wrong encoding are rejected | passed |
 
 ### Separate processes: `tests/test_distributed.py`
 
@@ -113,6 +119,11 @@ The time depends on how busy the computer is.
 | Simulated partition is noticed and heals | passed |
 | Restarted robot is accepted again | passed |
 | Three processes talk directly and notice a killed one | passed |
+| Beams that hit nothing stay so on the wire | passed |
+| Impossible commands do not stop the server (4 cases) | passed |
+| Bad requests are refused and change nothing (6 cases) | passed |
+| More robots than parking bays are refused | passed |
+| A robot repaired during a pause is started again | passed |
 
 ### Environment: `tests/test_environment.py`
 
@@ -156,6 +167,15 @@ The time depends on how busy the computer is.
 | Gateway can watch robots outside the simulator | passed |
 | Gateway survives without a warehouse | passed |
 | Nothing appears inside the braking distance | passed |
+| Stop works after the dashboard server was restarted | passed |
+| Restarted dashboard server learns the rules in force | passed |
+| Garbage on the control connection is ignored (8 cases) | passed |
+| Wrong operator requests are refused and change nothing | passed |
+| Too many zones for one packet are refused | passed |
+| A browser that sends bytes does no harm | passed |
+| A browser that stopped reading is disconnected | passed |
+| Robots may be given by name | passed |
+| Decision numbers keep growing after a restart | passed |
 
 ### People: `tests/test_people.py`
 
@@ -170,6 +190,7 @@ The time depends on how busy the computer is.
 | Places without a connection are refused | passed |
 | People let approaching robots pass | passed |
 | People among a working fleet | passed |
+| Person turns back if the goal is blocked | passed |
 
 ### Planning: `tests/test_planning.py`
 
@@ -193,6 +214,8 @@ The time depends on how busy the computer is.
 |---|---|
 | No two robots ever hold the same resource | passed |
 | Higher score wins and ties go to the first id | passed |
+| A cell taken twice during a split is given back by one (3 cases) | passed |
+| A robot at the far end of a long aisle must answer too | passed |
 | Nothing is granted before the peer has answered | passed |
 | Aisles admit followers but not oncoming robots | passed |
 | Claims behind a refused one are withdrawn | passed |
@@ -215,7 +238,11 @@ The time depends on how busy the computer is.
 | Odometry becomes relative motion | passed |
 | Pose uncertainty | passed |
 | Scan starts ahead and keeps the nearest obstacle | passed |
-| Node drives only while its sensors are alive | passed |
+| An object too close to measure is not free space | passed |
+| Node drives only while its sensors are alive (2 cases) | passed |
+| Node does not drive before the first scan | passed |
+| Motion before the first absolute pose is not counted twice | passed |
+| Node stops the wheels when it is ended (2 cases) | passed |
 
 ### Simulator: `tests/test_simulation.py`
 
@@ -247,6 +274,7 @@ The time depends on how busy the computer is.
 | Unknown fault is rejected | passed |
 | Trace csv | passed |
 | Only simulation side code imports the simulator | passed |
+| A pallet that is cleared while it waits is never dropped | passed |
 
 ### Operating systems: `tests/test_system.py`
 
@@ -277,10 +305,12 @@ The time depends on how busy the computer is.
 | Energy estimate is on the safe side | passed |
 | Low batteries are charged and the jobs still get done | passed |
 | No robot runs empty in a long shift | passed |
+| A quick restart does not lose the job | passed |
+| A loaded robot takes no job before it knows its own | passed |
 
 ## 2. Main evaluation
 
-**497 of 624 planned trials are finished.** Together they cover 379 robot-hours of simulated driving with 0 contacts between robots or with racks, all methods included.
+**624 of 624 planned trials are finished.** Together they cover 667 robot-hours of simulated driving with 0 contacts between robots or with racks, all methods included.
 
 A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the same map, starting places, jobs and random numbers.
 
@@ -301,13 +331,13 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 | nominal | 3 | 150 | 150 |
 | blocked aisles | 10 | 20 | 20 |
 | loss 10% | 10 | 20 | 20 |
-| loss 30% | 10 | 7 | 20 |
-| loss 50% | 10 | 0 | 20 |
-| partition | 10 | 0 | 20 |
-| robot failure | 10 | 0 | 20 |
-| low battery | 10 | 0 | 20 |
-| coordinator failure | 10 | 0 | 10 |
-| nominal | 20 | 0 | 24 |
+| loss 30% | 10 | 20 | 20 |
+| loss 50% | 10 | 20 | 20 |
+| partition | 10 | 20 | 20 |
+| robot failure | 10 | 20 | 20 |
+| low battery | 10 | 20 | 20 |
+| coordinator failure | 10 | 10 | 10 |
+| nominal | 20 | 24 | 24 |
 
 ### Nominal, 10 robots
 
@@ -324,7 +354,7 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 | Contacts between robots, all trials | 0 | 0 | 0 | 0 | 0 |
 | Contacts with racks, all trials | 0 | 0 | 0 | 0 | 0 |
 | Near misses, all trials | 0 | 0 | 0 | 1 | 0 |
-| Cells held by two robots, all trials | 0 | 0 | 0 | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 | 0 | 0 | 0 |
 | Deadlocks per trial | 8.4 | 0.0 | 11.6 | 4.9 | 0.0 |
 | Deadlock recovery, s | 0.21 | - | 0.33 | 0.47 | - |
 | Reroutes per trial | 27.4 | 21.8 | 100.2 | 31.2 | 36.4 |
@@ -354,7 +384,7 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 | Contacts between robots, all trials | 0 | 0 | 0 | 0 | 0 |
 | Contacts with racks, all trials | 0 | 0 | 0 | 0 | 0 |
 | Near misses, all trials | 0 | 0 | 0 | 0 | 0 |
-| Cells held by two robots, all trials | 0 | 0 | 0 | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 | 0 | 0 | 0 |
 | Deadlocks per trial | 1.6 | 0.0 | 2.1 | 1.1 | 0.0 |
 | Deadlock recovery, s | 0.31 | - | 0.35 | 0.17 | - |
 | Reroutes per trial | 4.1 | 2.2 | 12.9 | 4.8 | 3.2 |
@@ -384,7 +414,7 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 | Contacts between robots, all trials | 0 | 0 | 0 | 0 | 0 |
 | Contacts with racks, all trials | 0 | 0 | 0 | 0 | 0 |
 | Near misses, all trials | 0 | 0 | 0 | 0 | 0 |
-| Cells held by two robots, all trials | 0 | 0 | 0 | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 | 0 | 0 | 0 |
 | Deadlocks per trial | 0.5 | 0.0 | 0.6 | 0.3 | 0.0 |
 | Deadlock recovery, s | 0.14 | - | 0.15 | 0.20 | - |
 | Reroutes per trial | 1.3 | 0.6 | 3.4 | 1.4 | 0.8 |
@@ -414,7 +444,7 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 | Contacts between robots, all trials | 0 | 0 |
 | Contacts with racks, all trials | 0 | 0 |
 | Near misses, all trials | 0 | 0 |
-| Cells held by two robots, all trials | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 |
 | Deadlocks per trial | 6.2 | 0.0 |
 | Deadlock recovery, s | 0.21 | - |
 | Reroutes per trial | 29.4 | 18.6 |
@@ -439,7 +469,7 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 | Contacts between robots, all trials | 0 | 0 |
 | Contacts with racks, all trials | 0 | 0 |
 | Near misses, all trials | 0 | 0 |
-| Cells held by two robots, all trials | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 |
 | Deadlocks per trial | 7.1 | 0.0 |
 | Deadlock recovery, s | 0.21 | - |
 | Reroutes per trial | 29.7 | 9.6 |
@@ -451,26 +481,175 @@ A trial is one shift: a fleet delivers 6 jobs per robot. Every method gets the s
 
 ### Loss 30%, 10 robots
 
-**Preliminary:** 7 of 20 trials.
-
 | Measure (mean unless stated) | P | B0 |
 |---|---|---|
-| Trials | 4 | 3 |
+| Trials | 10 | 10 |
 | Not finished within 1,200 s | 0 | 0 |
-| Total time, s | 421 | 487 |
-| Mean time per job, s | 208 | 251 |
-| Jobs per hour | 513 | 444 |
-| Distance, m | 2864 | 3254 |
-| Energy, Wh | 92.9 | 105.1 |
-| Utilization | 0.89 | 0.92 |
+| Total time, s | 425 | 468 |
+| Mean time per job, s | 209 | 242 |
+| Jobs per hour | 509 | 462 |
+| Distance, m | 2814 | 3164 |
+| Energy, Wh | 92.8 | 101.9 |
+| Utilization | 0.89 | 0.91 |
 | Contacts between robots, all trials | 0 | 0 |
 | Contacts with racks, all trials | 0 | 0 |
 | Near misses, all trials | 1 | 0 |
-| Cells held by two robots, all trials | 0 | 0 |
-| Deadlocks per trial | 7.2 | 0.0 |
-| Deadlock recovery, s | 0.44 | - |
-| Reroutes per trial | 23.0 | 24.7 |
+| Cells held by two robots, control steps in all trials | 0 | 0 |
+| Deadlocks per trial | 7.5 | 0.0 |
+| Deadlock recovery, s | 0.48 | - |
+| Reroutes per trial | 27.1 | 16.6 |
+| Traffic per robot, kbit/s | 463 | 455 |
+
+| Method | Against | Pairs | Time saved | 95% interval | p | Won |
+|---|---|---|---|---|---|---|
+| P | B0 | 10 | 9.0% | 5.6 to 11.9% | 0.0098 | 8 |
+
+### Loss 50%, 10 robots
+
+| Measure (mean unless stated) | P | B0 |
+|---|---|---|
+| Trials | 10 | 10 |
+| Not finished within 1,200 s | 0 | 0 |
+| Total time, s | 427 | 470 |
+| Mean time per job, s | 217 | 246 |
+| Jobs per hour | 507 | 461 |
+| Distance, m | 2772 | 3139 |
+| Energy, Wh | 101.6 | 111.9 |
+| Utilization | 0.91 | 0.92 |
+| Contacts between robots, all trials | 0 | 0 |
+| Contacts with racks, all trials | 0 | 0 |
+| Near misses, all trials | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 |
+| Deadlocks per trial | 8.0 | 0.0 |
+| Deadlock recovery, s | 0.65 | - |
+| Reroutes per trial | 32.1 | 15.9 |
 | Traffic per robot, kbit/s | 464 | 455 |
+
+| Method | Against | Pairs | Time saved | 95% interval | p | Won |
+|---|---|---|---|---|---|---|
+| P | B0 | 10 | 8.9% | 5.4 to 12.3% | 0.0039 | 9 |
+
+### Partition, 10 robots
+
+| Measure (mean unless stated) | P | B0 |
+|---|---|---|
+| Trials | 10 | 10 |
+| Not finished within 1,200 s | 1 | 0 |
+| Total time, s | 517 | 511 |
+| Mean time per job, s | 228 | 262 |
+| Jobs per hour | 456 | 425 |
+| Distance, m | 2926 | 3273 |
+| Energy, Wh | 100.3 | 102.6 |
+| Utilization | 0.90 | 0.90 |
+| Contacts between robots, all trials | 0 | 0 |
+| Contacts with racks, all trials | 0 | 0 |
+| Near misses, all trials | 8 | 8 |
+| Cells held by two robots, control steps in all trials | 22291 | 40 |
+| Deadlocks per trial | 39.0 | 0.0 |
+| Deadlock recovery, s | 0.31 | - |
+| Reroutes per trial | 98.0 | 51.8 |
+| Traffic per robot, kbit/s | 454 | 447 |
+
+| Method | Against | Pairs | Time saved | 95% interval | p | Won |
+|---|---|---|---|---|---|---|
+| P | B0 | 10 | -3.2% | -39.0 to 17.3% | 0.084 | 9 |
+
+### Robot failure, 10 robots
+
+| Measure (mean unless stated) | P | B0 |
+|---|---|---|
+| Trials | 10 | 10 |
+| Not finished within 1,200 s | 5 | 4 |
+| Total time, s | 869 | 837 |
+| Mean time per job, s | 256 | 295 |
+| Jobs per hour | 285 | 286 |
+| Distance, m | 2858 | 3202 |
+| Energy, Wh | 132.4 | 131.4 |
+| Utilization | 0.71 | 0.77 |
+| Contacts between robots, all trials | 0 | 0 |
+| Contacts with racks, all trials | 0 | 0 |
+| Near misses, all trials | 3 | 1 |
+| Cells held by two robots, control steps in all trials | 0 | 0 |
+| Deadlocks per trial | 6.8 | 0.0 |
+| Deadlock recovery, s | 0.24 | - |
+| Reroutes per trial | 33.1 | 23.3 |
+| Traffic per robot, kbit/s | 394 | 391 |
+
+| Method | Against | Pairs | Time saved | 95% interval | p | Won |
+|---|---|---|---|---|---|---|
+| P | B0 | 10 | -22.8% | -66.0 to 19.2% | 0.82 | 5 |
+
+### Low battery, 10 robots
+
+| Measure (mean unless stated) | P | B0 |
+|---|---|---|
+| Trials | 10 | 10 |
+| Not finished within 1,200 s | 0 | 0 |
+| Total time, s | 425 | 708 |
+| Mean time per job, s | 212 | 345 |
+| Jobs per hour | 509 | 306 |
+| Distance, m | 2815 | 3488 |
+| Energy, Wh | 86.5 | 109.8 |
+| Utilization | 0.89 | 0.57 |
+| Contacts between robots, all trials | 0 | 0 |
+| Contacts with racks, all trials | 0 | 0 |
+| Near misses, all trials | 0 | 0 |
+| Cells held by two robots, control steps in all trials | 0 | 0 |
+| Deadlocks per trial | 9.0 | 0.0 |
+| Deadlock recovery, s | 0.20 | - |
+| Reroutes per trial | 30.1 | 13.5 |
+| Traffic per robot, kbit/s | 462 | 434 |
+
+| Method | Against | Pairs | Time saved | 95% interval | p | Won |
+|---|---|---|---|---|---|---|
+| P | B0 | 10 | 39.9% | 37.8 to 41.9% | 0.002 | 10 |
+
+### Coordinator failure, 10 robots
+
+| Measure (mean unless stated) | B1 |
+|---|---|
+| Trials | 10 |
+| Not finished within 1,200 s | 10 |
+| Total time, s | 1200 |
+| Mean time per job, s | 57 |
+| Jobs per hour | 39 |
+| Distance, m | 467 |
+| Energy, Wh | 140.8 |
+| Utilization | 1.00 |
+| Contacts between robots, all trials | 0 |
+| Contacts with racks, all trials | 0 |
+| Near misses, all trials | 0 |
+| Cells held by two robots, control steps in all trials | 0 |
+| Deadlocks per trial | 0.9 |
+| Deadlock recovery, s | 0.13 |
+| Reroutes per trial | 3.9 |
+| Traffic per robot, kbit/s | 453 |
+
+### Nominal, 20 robots
+
+| Measure (mean unless stated) | P | B0 | B1 |
+|---|---|---|---|
+| Trials | 8 | 8 | 8 |
+| Not finished within 1,200 s | 0 | 7 | 0 |
+| Total time, s | 531 | 1140 | 707 |
+| Mean time per job, s | 263 | 311 | 338 |
+| Jobs per hour | 815 | 286 | 622 |
+| Distance, m | 6126 | 5530 | 6614 |
+| Energy, Wh | 211.8 | 339.1 | 266.9 |
+| Utilization | 0.87 | 0.94 | 0.87 |
+| Contacts between robots, all trials | 0 | 0 | 0 |
+| Contacts with racks, all trials | 0 | 0 | 0 |
+| Near misses, all trials | 0 | 0 | 1 |
+| Cells held by two robots, control steps in all trials | 0 | 0 | 0 |
+| Deadlocks per trial | 38.2 | 0.0 | 76.2 |
+| Deadlock recovery, s | 0.37 | - | 1.77 |
+| Reroutes per trial | 178.5 | 1085.2 | 848.0 |
+| Traffic per robot, kbit/s | 1147 | 1009 | 1380 |
+
+| Method | Against | Pairs | Time saved | 95% interval | p | Won |
+|---|---|---|---|---|---|---|
+| P | B0 | 8 | 52.1% | 44.6 to 56.8% | 0.0078 | 8 |
+| P | B1 | 8 | 23.8% | 18.8 to 29.5% | 0.0078 | 8 |
 
 ### Every trial
 
@@ -633,10 +812,122 @@ Total time in seconds. An asterisk marks a trial that did not finish.
 | 1 | 428 | 484 |
 | 2 | 425 | 482 |
 | 3 | 420 | 494 |
-| 4 | 411 | - |
-| Median | 422 | 484 |
-| Fastest | 411 | 482 |
-| Slowest | 428 | 494 |
+| 4 | 411 | 439 |
+| 5 | 427 | 466 |
+| 6 | 474 | 474 |
+| 7 | 424 | 424 |
+| 8 | 417 | 464 |
+| 9 | 410 | 479 |
+| 10 | 417 | 476 |
+| Median | 422 | 475 |
+| Fastest | 410 | 424 |
+| Slowest | 474 | 494 |
+
+**Loss 50%, 10 robots**
+
+| Seed | P | B0 |
+|---|---|---|
+| 1 | 432 | 475 |
+| 2 | 449 | 474 |
+| 3 | 430 | 522 |
+| 4 | 412 | 452 |
+| 5 | 425 | 455 |
+| 6 | 447 | 442 |
+| 7 | 391 | 448 |
+| 8 | 416 | 479 |
+| 9 | 427 | 506 |
+| 10 | 437 | 445 |
+| Median | 429 | 465 |
+| Fastest | 391 | 442 |
+| Slowest | 449 | 522 |
+
+**Partition, 10 robots**
+
+| Seed | P | B0 |
+|---|---|---|
+| 1 | 435 | 539 |
+| 2 | 448 | 494 |
+| 3 | 422 | 527 |
+| 4 | 1200 (*) | 462 |
+| 5 | 429 | 516 |
+| 6 | 438 | 475 |
+| 7 | 447 | 610 |
+| 8 | 425 | 475 |
+| 9 | 448 | 494 |
+| 10 | 474 | 517 |
+| Median | 443 | 505 |
+| Fastest | 422 | 462 |
+| Slowest | 1200 | 610 |
+
+**Robot failure, 10 robots**
+
+| Seed | P | B0 |
+|---|---|---|
+| 1 | 518 | 1200 (*) |
+| 2 | 598 | 1200 (*) |
+| 3 | 1200 (*) | 654 |
+| 4 | 552 | 607 |
+| 5 | 1200 (*) | 534 |
+| 6 | 518 | 583 |
+| 7 | 501 | 1200 (*) |
+| 8 | 1200 (*) | 618 |
+| 9 | 1200 (*) | 569 |
+| 10 | 1200 (*) | 1200 (*) |
+| Median | 899 | 636 |
+| Fastest | 501 | 534 |
+| Slowest | 1200 | 1200 |
+
+**Low battery, 10 robots**
+
+| Seed | P | B0 |
+|---|---|---|
+| 1 | 426 | 761 |
+| 2 | 429 | 732 |
+| 3 | 402 | 698 |
+| 4 | 416 | 671 |
+| 5 | 435 | 674 |
+| 6 | 472 | 764 |
+| 7 | 426 | 661 |
+| 8 | 402 | 700 |
+| 9 | 408 | 737 |
+| 10 | 433 | 684 |
+| Median | 426 | 699 |
+| Fastest | 402 | 661 |
+| Slowest | 472 | 764 |
+
+**Coordinator failure, 10 robots**
+
+| Seed | B1 |
+|---|---|
+| 1 | 1200 (*) |
+| 2 | 1200 (*) |
+| 3 | 1200 (*) |
+| 4 | 1200 (*) |
+| 5 | 1200 (*) |
+| 6 | 1200 (*) |
+| 7 | 1200 (*) |
+| 8 | 1200 (*) |
+| 9 | 1200 (*) |
+| 10 | 1200 (*) |
+| Median | 1200 |
+| Fastest | 1200 |
+| Slowest | 1200 |
+
+**Nominal, 20 robots**
+
+| Seed | P | B0 | B1 |
+|---|---|---|---|
+| 1 | 513 | 1200 (*) | 635 |
+| 2 | 494 | 1200 (*) | 611 |
+| 3 | 520 | 1200 (*) | 683 |
+| 4 | 527 | 1200 (*) | 610 |
+| 5 | 569 | 1200 (*) | 716 |
+| 6 | 584 | 1200 (*) | 877 |
+| 7 | 523 | 720 | 863 |
+| 8 | 523 | 1200 (*) | 659 |
+| Median | 523 | 1200 | 671 |
+| Fastest | 494 | 720 | 610 |
+| Slowest | 584 | 1200 | 877 |
 
 ## 3. Other simulations
 
@@ -670,7 +961,7 @@ Limit 60 s. Because of the last two cases, ORCA is not used in the project.
 
 ### Learned priorities
 
-Training with 10 robots, 4 of 5 generations. Each tries 12 sets of weights on three new seeds. The best of 12 always looks good by luck, so only the test on 20 unseen seeds counts.
+Training with 10 robots, 5 of 5 generations. Each tries 12 sets of weights on three new seeds. The best of 12 always looks good by luck, so only the test on 20 unseen seeds counts.
 
 | Generation | Best saving, s | Mean saving, s |
 |---|---|---|
@@ -678,8 +969,9 @@ Training with 10 robots, 4 of 5 generations. Each tries 12 sets of weights on th
 | 2 | 15.4 | 7.8 |
 | 3 | -1.8 | -9.3 |
 | 4 | 9.6 | 1.6 |
+| 5 | 13.0 | 3.5 |
 
-**The test has not run yet, so no benefit is claimed.**
+**Test on 20 unseen seeds:** mean saving 4.0 s, standard deviation 22.8 s, faster in 11.
 
 ### Single measurements
 
@@ -763,7 +1055,7 @@ Stress runs, people, localization, planner speed, network and tuning, from the e
 | E11.1 | B1 during development, 10 robots, seeds 101-105, total: first version 500 s; priorities from the plan 495 s; separate message numbering per robot 462 s; priorities may fall 468 s; no aisle locks 473 s. The fourth version was kept |
 | E11.2 | Mutual exclusion still holds when priorities may fall: 300 random protocol runs |
 | E11.3 | With the learned policy switched off, the final code repeats an evaluation trial exactly, in every metric |
-| E11.4 | Preliminary results, regenerated while the evaluation runs |
+| E11.4 | Results of all 624 trials |
 | E11.5 | Slowest auction-only trial with 10 robots: seed 27, 1191 s and 503 reroutes, the same behaviour as E7.8. Kept in the data |
 | E11.6 | A robot that restarts 40 cm from a cell centre got stuck at a corner; two of four start positions failed before the fix, none after |
 | E11.7 | After that fix, two evaluation trials (proposed seed 1, stop-and-wait seed 2, 10 robots) gave identical metrics |

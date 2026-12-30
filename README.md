@@ -25,8 +25,8 @@ bids for jobs and avoids collisions, all on its own computer. The dashboard only
 
 | | |
 |---|---|
-| **0 contacts** | between robots or with racks, in 379 robot-hours of simulated evaluation |
-| **5 to 9% faster** | than stop-and-wait robots with 3 to 10 robots. The goal of 20% was not reached |
+| **0 contacts** | between robots or with racks, in 667 robot-hours of simulated evaluation |
+| **5 to 9% faster** | than stop-and-wait robots with 3 to 10 robots. The goal of 20% was missed there, and passed with 20 robots (52%, 8 runs) |
 | **1 program per robot** | talking directly to the others over UDP, without a broker or a leader |
 | **9 warehouses** | ready to try, and your own in a few lines |
 
@@ -125,22 +125,34 @@ The full explanation with examples you can run: [How the algorithms work](docume
 
 Time to finish all jobs, on identical seeds for every method. A positive number means the decentralized fleet was faster.
 
-<img src="documentation/results/saving-by-fleet.png" alt="Time saved against stop-and-wait: 5.1% with 3, 7.8% with 5 and 8.9% with 10 robots; the goal was 20%" width="75%">
+<img src="documentation/results/saving-by-fleet.png" alt="Time saved against stop-and-wait: 5.1% with 3, 7.8% with 5, 8.9% with 10 and 52.1% with 20 robots; the goal was 20%" width="75%">
 
 | Situation | Robots | Pairs | Against stop-and-wait | Against a central planner |
 |---|---|---|---|---|
 | Normal operation | 3 | 30 | **5.1%** (2.7 to 7.4) | −1.0% (−3.1 to 1.1) |
 | Normal operation | 5 | 30 | **7.8%** (6.0 to 9.7) | 1.0% (−1.2 to 3.0) |
 | Normal operation | 10 | 30 | **8.9%** (5.7 to 12.5) | **8.4%** (6.2 to 10.8) |
+| Normal operation | 20 | 8 | **52.1%** (44.6 to 56.8) | **23.8%** (18.8 to 29.5) |
 | Blocked aisles | 10 | 10 | **26.8%** (11.4 to 43.2) | not compared |
 | 10% of radio packets lost | 10 | 10 | **6.2%** (3.4 to 9.3) | not compared |
+| 30% lost | 10 | 10 | **9.0%** (5.6 to 11.9) | not compared |
+| 50% lost | 10 | 10 | **8.9%** (5.4 to 12.3) | not compared |
+| Batteries at 30% | 10 | 10 | **39.9%** (37.8 to 41.9) | not compared |
+| Radio split for 60 s | 10 | 10 | −3.2% (−39.0 to 17.3) | not compared |
+| One robot breaks down for good | 10 | 10 | −22.8% (−66.0 to 19.2) | not compared |
 
 In brackets: 95% interval. Bold: the interval excludes zero.
 
-- **The project's own goal of 20% in normal operation was not reached.**
+- **The project's own goal of 20% was not reached in normal operation with 3, 5 or 10 robots.** It was passed with 20, where stop-and-wait jams: it
+  finished only 1 of its 8 runs.
 - With 3 and 5 robots there is no clear difference to the central planner.
-- With blocked aisles, stop-and-wait did not finish 3 of its 10 runs. They count with the time limit of 1,200 s.
-- **Interim:** 497 of 624 planned trials are finished. Heavier radio loss, robot failures and 20 robots are still running.
+- Unfinished runs count with the time limit of 1,200 s. With blocked aisles these were 3 of 10 for stop-and-wait.
+- **A broken robot that nobody removes is the weak spot.** 5 of 10 runs did not finish (stop-and-wait: 4). In three, it stood on the last pickup or
+  drop cell. In two, other robots blocked each other near it.
+- **The radio split revealed a fault**, which is now corrected: one fleet had blocked itself for good. Repeated with the corrected code, the
+  saving is 10.4% (5.6 to 15.3) and every run finishes.
+- The central planner delivered 130 of 600 jobs when its computer lost the radio. The decentralized fleet has no such computer.
+- All 624 planned trials are complete. The optional learned policy brought no measurable gain (0.8%, −1.6 to 3.1).
 
 Everything else: [all tests and simulations](documentation/04-results.md) · [paper](documentation/latex/paper.pdf) ·
 [complete report](documentation/latex/report.pdf) · [raw data and charts](documentation/results/README.md)

@@ -1,7 +1,6 @@
 # Phase 11: Experiments
 
-> **Status: running.** The main evaluation and the training of the learned policy are not finished. The PDF report and the
-> result tables say how many trials they contain.
+> **Status: complete.** 624 trials, the training and test of the learned policy, and 20 repeats after a correction.
 
 ## 1. What this phase delivers
 
@@ -38,7 +37,18 @@ several versions (E11.1). It is not the best possible central system.
 Seven weights adjust claim scores and two planning weights. The cross-entropy method draws 12 candidates per generation, keeps
 the best 4 and repeats this 5 times. A contact makes a candidate useless. All zeros give the classical method.
 
-## 6. File by file
+Result on 20 unseen seeds: 0.8% less time (95% interval −1.6 to 3.1), so no measurable gain. It stays switched off.
+
+## 6. What the disturbances showed
+
+- **Radio split.** One of 10 runs of the proposed method never finished, because two robots kept holding the same cell afterwards. The fault was
+  corrected and the condition repeated (`documentation/results/partition-fixed.csv`): 10.4% less time than stop-and-wait (5.6 to 15.3), all
+  runs finished. The main tables keep the original trials.
+- **Broken robot.** 5 of 10 runs did not finish (stop-and-wait: 4). In seeds 5, 9 and 10 the robot stood on the pickup or drop cell of the last
+  job, which no program can solve. In seeds 3 and 8 other robots blocked each other near it. That weakness remains.
+- **Lost coordinator.** Without its coordinator, the central planner delivered 130 of 600 jobs.
+
+## 7. File by file
 
 | File | Purpose and details |
 |---|---|
@@ -56,14 +66,13 @@ the best 4 and repeats this 5 times. A contact makes a candidate useless. All ze
 | `backend/learning/__init__.py` | Package description only |
 | `tests/test_learning.py` | All zeros change nothing; the policy stays within its bounds |
 
-## 7. Known limits
+## 8. Known limits
 
-- While the evaluation runs, trials still in progress are missing. These tend to be slow ones, so early numbers may look slightly
-  too good.
+- The 624 trials used the code before the final review. The review's corrections do not change trials without a radio split (E12.R3).
 - The methods were compared on one map. Other layouts have one run each, with the proposed method only. The proposed method was tuned more than stop-and-wait.
 - Operator actions such as repairing a robot are not part of the evaluation.
 
-## 8. How to run
+## 9. How to run
 
 ```bash
 python -m experiments.evaluate            # several hours; continues after a stop

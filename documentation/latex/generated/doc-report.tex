@@ -135,7 +135,7 @@ Pairing & Same map, starts, jobs, faults and seed for every method \\
 Seeds & Evaluation 1 to 30; tuning from 101. Never mixed \\
 \end{longtable}}
 
-A trial that needs more than 1,200 simulated seconds counts as not finished and enters with 1,200 s. Disturbances have 10 seeds and 20 robots have 8, because of the simulation time. The evaluation runs frozen copies of the code: one for the first 450 trials and a corrected one for the rest (E11.9). Repeated trials gave identical numbers with both.
+A trial that needs more than 1,200 simulated seconds counts as not finished and enters with 1,200 s. Disturbances have 10 seeds and 20 robots have 8, because of the simulation time. The evaluation runs frozen copies of the code: one for the first 450 trials and a corrected one for the rest (E11.9). Repeated trials gave identical numbers with both. The corrections of the final review came later and change only trials with a radio split.
 
 \Needspace{16\baselineskip}\section{Performance evaluation}
 
@@ -145,7 +145,9 @@ A trial that needs more than 1,200 simulated seconds counts as not finished and 
 
 \begin{itemize}
 \item \textbf{Simulation only.} Sensors, wheels, radio and people are models. Real robots are likely to do worse.
-\item The goal of 20\% less time than stop-and-wait was not reached with 3, 5 or 10 robots. Section \thechapter{}.15 says what was measured.
+\item The goal of 20\% less time than stop-and-wait was not reached with 3, 5 or 10 robots, only with 20. Section \thechapter{}.15 says what was measured.
+\item A broken robot that nobody removes can keep the fleet from finishing: 5 of 10 runs. In two of them other robots blocked each other near it.
+\item The radio split revealed a fault that was corrected after the evaluation. The original trials stay in the tables (E12.R2).
 \item Actions of the operator, such as repairing a robot, are covered by tests and a random stress test, not by the main evaluation. One fault was found there and corrected (phase 6 document, section 9).
 \item Safety rests on assumptions: brakes work as modelled, lidar sees the obstacle, nothing drives into a stopped robot, and people do not step out right in front of a moving one. Robots do not slow down at blind corners. Mutual exclusion of cells holds only between robots in contact.
 \item The settings of the proposed method were tuned with some effort on separate seeds. The baselines got less attention.
