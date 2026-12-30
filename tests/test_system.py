@@ -16,7 +16,8 @@ folder = pathlib.Path(sys.argv[1])
 stop_requests_as_interrupt()
 (folder / "ready").touch()
 try:
-    time.sleep(60)
+    while True:
+        time.sleep(0.1)
 except KeyboardInterrupt:
     (folder / "cleaned").touch()
 """

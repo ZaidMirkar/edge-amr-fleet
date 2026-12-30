@@ -75,7 +75,10 @@ def stop_program(program: subprocess.Popen[bytes], patience: float = 10.0) -> No
 
 
 def stop_requests_as_interrupt() -> None:
-    """From now on a request to stop raises KeyboardInterrupt, as Ctrl+C does."""
+    """From now on a request to stop raises KeyboardInterrupt, as Ctrl+C does.
+
+    On Windows it does not wake a sleeping program, so never sleep for long in one go.
+    """
     for number in _STOP_SIGNALS:
         signal.signal(number, signal.default_int_handler)
 
