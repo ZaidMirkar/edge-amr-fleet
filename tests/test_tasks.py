@@ -7,6 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from backend.agents.mission import Mission, Phase
 from backend.battery_management.energy import EnergyModel
 from backend.core.config import load_config
 from backend.core.types import Cell
@@ -220,3 +221,26 @@ def test_no_robot_runs_empty_in_a_long_shift():
     fleet = deliver(3, 30, soc=0.5, seconds=900)
     assert len(fleet.completed) == 30
     assert min(r.soc for r in fleet.world.robots.values()) > 0.03
+
+
+def test_a_quick_restart_does_not_lose_the_job():
+    """The others see the robot again before they would take its job, so it must offer it itself."""
+    faults = FaultSchedule([Fault(6.0, "fail_robot", {"robot_id": "R02"}),
+                            Fault(9.0, "recover_robot", {"robot_id": "R02"})])
+    fleet = Fleet(load_config(overrides={"seed": 3}), faults)
+    for i in (1, 2, 3):
+        fleet.add_robot(f"R0{i}", fleet.world.layout.stations[f"PK{i}"].cell)
+    docks = [s.cell for s in fleet.world.layout.stations_of(StationKind.DROP)]
+    pickups = (Cell(4, 20), Cell(7, 20), Cell(10, 20))
+    fleet.add_tasks([Task(f"T{i}", c, docks[i], 10.0, 0.0, 200.0) for i, c in enumerate(pickups)])
+    while fleet.world.time < 200 and not (fleet.world.time > 10 and fleet.all_done):
+        fleet.tick()
+    assert sorted(fleet.completed) == ["T0", "T1", "T2"]
+
+
+def test_a_loaded_robot_takes_no_job_before_it_knows_its_own():
+    mission = Mission.__new__(Mission)
+    mission.phase, mission.current, mission._loaded = Phase.IDLE, None, True
+    assert not mission._available()
+    mission._loaded = False
+    assert mission._available()

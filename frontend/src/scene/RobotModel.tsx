@@ -269,7 +269,7 @@ export function disposeMesh(mesh: InstancedMesh) {
   mesh.dispose();
 }
 
-/** Pale shell of a robot for the "true positions" layer. */
+/** Pale shell for the "Estimates" layer: where the robot believes to be. */
 export function ghostBatch(capacity: number): InstancedMesh {
   const shell = slab(LENGTH + 0.07, WIDTH + 0.07, 0.15, 0.03, 0.31, 0.01);
   const mesh = instanced(shell, new MeshBasicMaterial({

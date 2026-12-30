@@ -38,7 +38,9 @@ def unpack_frame(data: bytes) -> SensorFrame:
     time, odom, soc, payload, item, charging, fix, scan = msgpack.unpackb(data, use_list=False)
     range_scan = None
     if scan is not None:
-        ranges = np.frombuffer(scan[0], dtype="<f4").astype(np.float64)
+        sent = np.frombuffer(scan[0], dtype="<f4")
+        # 4-byte numbers are rounded. A beam that hit nothing must still be exactly max_range.
+        ranges = np.where(sent >= np.float32(scan[1]), scan[1], sent.astype(np.float64))
         angles = np.arange(len(ranges)) * (2 * np.pi / len(ranges))
         range_scan = RangeScan(angles, ranges, scan[1])
     pose_fix = None if fix is None else PoseFix(Pose(*fix[0]), fix[1], fix[2])
@@ -106,4 +108,5 @@ class RemoteDriver:
         self._send(pack_command(self.robot_id, command))
 
     def emergency_stop(self) -> None:
+        """Stop the simulated body. It would obey a later command, so call this last."""
         self._send(pack_command(self.robot_id, ActuatorCommand(), stop=True))

@@ -20,7 +20,7 @@ are running. 12 (documentation) matches the present software; its results are up
 | 11 Experiments | Running. `python -m experiments.evaluate --list` shows how many trials are done |
 | 12 Testing, documentation, deployment | First version. ROS 2, Docker and hardware steps are not verified |
 | Research paper | Complete in LaTeX. Final for 3 to 10 robots, preliminary for the rest |
-| GitHub | Folder is ready. A licence has to be chosen by the owner |
+| GitHub | Uploaded to a private repository. Checks pass on Windows, macOS and Linux. A licence has to be chosen by the owner |
 
 ## Next
 
@@ -48,8 +48,14 @@ Verify each phase, then continue to the next without waiting. `./check.sh` (`che
 ## Open items
 
 - Docker or a Linux machine is not available (needed to verify ROS2 in Phase 12).
-- Windows and Linux are supported in code, scripts and guides (2026-12-30), checked here only through type checks for those systems
-  and tests that imitate their behaviour. The checks on GitHub are the first real run there.
+- Windows and Linux: setup and all tests pass on GitHub (2026-12-30). Nobody has used the dashboard there by hand yet.
+
+## Known limitations found in the code review (2026-12-30)
+
+- `right_of_way.FAR` (14 m) decides which robots must answer a claim. In a hall with racks much deeper than the default, two robots can
+  enter the same aisle from both ends. The shield prevents contact, but they block each other. All supplied layouts are small enough.
+- A robot remembers an old waiting circle, so a second deadlock may be reported before it has lasted 1 s. The victim then backs away too early.
+- Both change normal trials, so they were not altered while the evaluation runs.
 
 ## Changes to the plan
 

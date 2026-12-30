@@ -142,6 +142,8 @@ def main() -> None:
     transport = UdpTransport(parse_address(args.listen), peers)
     driver = RemoteDriver(args.id, parse_address(args.driver))
     key = args.key_file.read_bytes().strip() if args.key_file else None
+    if key == b"":
+        parser.error(f"{args.key_file} is empty, so it would protect nothing")
     home = Cell(*(int(v) for v in args.home.split(","))) if args.home else None
     node = AgentNode(args.id, load_config(args.config, args.set), transport, driver, key, home)
     last = time.monotonic()

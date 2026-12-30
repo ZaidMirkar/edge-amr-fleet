@@ -19,10 +19,10 @@ numbers and tables, converts the Markdown documents and builds both PDFs.
 
 | Part | State |
 |---|---|
-| Robot software, simulator, dashboard | Tested on one Mac |
+| Robot software, simulator, dashboard | Used on one Mac. All tests also pass on Windows, Linux and macOS on GitHub |
 | ROS 2 adapter | Its code ran against stand-in modules only. Real ROS 2 was not available |
 | Docker files | Never built |
-| Checks on GitHub | Never run, because the project has not been uploaded yet |
+| Checks on GitHub | Pass on all three systems since 2026-12-30. The first run found a test that failed on Windows only |
 | Raspberry Pi and Jetson steps | Never run |
 
 ## 4. File by file

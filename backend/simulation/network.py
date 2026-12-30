@@ -46,7 +46,7 @@ class SimNetwork:
     # -- conditions ----------------------------------------------------------------------------
 
     def set_loss(self, loss: float, burst_length: float = 1.0) -> None:
-        if not 0 <= loss < 1 or burst_length < 1:
+        if not (0 <= loss < 1 and 1 <= burst_length < math.inf):
             raise ValueError("loss must be in [0, 1) and burst_length at least 1")
         self.loss, self.burst = loss, burst_length
 
@@ -64,6 +64,9 @@ class SimNetwork:
         self._off.discard(robot_id)
 
     def add_dead_zone(self, name: str, x0: float, y0: float, x1: float, y1: float) -> None:
+        x0, y0, x1, y1 = map(float, (x0, y0, x1, y1))
+        if not all(map(math.isfinite, (x0, y0, x1, y1))):
+            raise ValueError("a dead zone needs four normal numbers")
         self._dead_zones[name] = (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
 
     def remove_dead_zone(self, name: str) -> None:

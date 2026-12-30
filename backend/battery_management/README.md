@@ -22,6 +22,14 @@ True
 False
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_tasks.py -k "energy or charg or battery"` | Energy estimates and charging |
+
 ## Files
 
 | File | Purpose |

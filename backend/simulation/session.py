@@ -19,7 +19,7 @@ from typing import Any
 
 import msgpack
 
-from backend.core.config import DEFAULT_CONFIG, ConfigError, load_config
+from backend.core.config import DEFAULT_CONFIG, load_config
 from backend.core.methods import LABELS, METHODS, combine
 from backend.core.types import Cell
 from backend.environment.layout import StationKind
@@ -63,7 +63,11 @@ class Session:
             "obstacle": self._obstacle, "remove_obstacle": self._remove_obstacle,
             "fail_robot": self._fail, "recover_robot": self._recover, "network": self._network,
         }
-        self._reset(robots=robots, tasks=tasks, method=method, seed=seed)
+        try:
+            self._reset(robots=robots, tasks=tasks, method=method, seed=seed)
+        except BaseException:  # also Ctrl+C: do not leave robot processes behind
+            self.close()
+            raise
 
     # -- commands ------------------------------------------------------------------------------
 
@@ -83,13 +87,20 @@ class Session:
             raise RequestError("The central baseline exists only in the experiments")
         if method not in METHODS:
             raise RequestError(f"Unknown method {method}")
+        if type(robots) is not int or type(tasks) is not int:
+            raise RequestError("The numbers of robots and jobs must be whole numbers")
         if not 1 <= robots <= MAX_ROBOTS or not 0 <= tasks <= 300:
             raise RequestError(f"Choose 1 to {MAX_ROBOTS} robots and at most 300 jobs")
         overrides = combine(METHODS[method], {"seed": int(seed)})
         cfg = load_config(self.config_path, overrides)
-        if hasattr(self, "server"):
+        server = WorldServer(cfg, self.config_path, overrides=overrides)
+        bays = len(server.world.layout.stations_of(StationKind.PARKING))
+        if robots > bays:
+            server.close()
+            raise RequestError(f"This hall has parking for {bays} robots only")
+        if hasattr(self, "server"):  # nothing can be refused any more, so the old run may go
             self.server.close()
-        self.server = WorldServer(cfg, self.config_path, overrides=overrides)
+        self.server = server
         self.setup = {"id": time.time_ns() // 1_000_000, "robots": robots, "tasks": tasks,
                       "method": method, "label": LABELS[method], "seed": seed}
         layout = self.server.world.layout
@@ -97,7 +108,7 @@ class Session:
             self.server.add_robot(f"R{i:02d}", station.cell)
         self.server.wait_until_connected()
         self._count = 0
-        self._add_tasks(tasks)
+        self._announce(tasks)
         return f"New run: {robots} robots, {tasks} jobs, {LABELS[method]}"
 
     def _add_robot(self) -> str:
@@ -141,15 +152,19 @@ class Session:
         return f"{task.id} announced"
 
     def _add_tasks(self, count: int) -> str:
-        layout, cfg = self.server.world.layout, self.server.cfg
-        if not 0 <= count <= 100 and self._count:
+        if type(count) is not int or not 0 <= count <= 100:
             raise RequestError("Add at most 100 jobs at once")
-        seed = cfg.seed + 1000 * self._count  # new jobs, but the same ones in every repetition
-        jobs = make_tasks(layout, seed, int(count))
-        self.server.source.add(
-            [self._new_task(j.pickup, j.drop, j.mass, j.deadline) for j in jobs]
-        )
+        self._announce(count)
         return f"{count} jobs announced"
+
+    def _announce(self, count: int) -> None:
+        layout, cfg = self.server.world.layout, self.server.cfg
+        seed = cfg.seed + 1000 * self._count  # new jobs, but the same ones in every repetition
+        jobs = make_tasks(layout, seed, count)
+        self.server.source.add([
+            self._new_task(j.pickup, j.drop, min(j.mass, cfg.robot.max_payload), j.deadline)
+            for j in jobs
+        ])
 
     def _cells(self, cells: Any) -> list[Cell]:
         return [Cell(int(x), int(y)) for x, y in cells]
@@ -232,7 +247,8 @@ class Session:
                 if command not in self._commands:
                     raise RequestError(f"Unknown command {command}")
                 answer = [number, True, self._commands[command](**args)]
-            except (ValueError, TypeError, KeyError, ConfigError, msgpack.UnpackException) as exc:
+            except (ValueError, TypeError, KeyError, OverflowError, TimeoutError,
+                    msgpack.UnpackException) as exc:
                 log.info("request refused: %r", exc)
                 answer = [number, False, str(exc)]
             self._send(sender, "reply", answer)
@@ -296,5 +312,6 @@ class Session:
             self.step()
 
     def close(self) -> None:
-        self.server.close()
+        if hasattr(self, "server"):
+            self.server.close()
         self._sock.close()

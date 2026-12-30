@@ -13,6 +13,8 @@ One unit is one metre. The map's x is the scene's x, the map's y points away fro
 | `shelf.ts` | Where the load of a job stands |
 | `frame.ts` | Coordinates, and smooth motion between two snapshots |
 
+**How to run:** `npm run dev` in `frontend` (see [Dashboard](../../README.md)). Change a colour in `Racks.tsx` and save: the hall changes at once.
+
 **Why it is fast:** racks and robots consist of a few shapes that are drawn many times in one call (*instancing*), and the fixed parts are built only
 once.
 

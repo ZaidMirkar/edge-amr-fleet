@@ -59,9 +59,8 @@ commands are the same on every system. The scripts above do not need it. In Powe
 
 The setup only writes into the project folder. To remove everything it installed, delete `.venv` and `frontend/node_modules`.
 
-> **What has been tried:** the project was developed and tested on macOS with an M1 processor. The code for Windows and Linux passes the type
-> checks for those systems, and tests imitate the known differences, but nobody has run it there yet. The [check on GitHub](../.github/workflows/check.yml)
-> runs setup and all tests on all three systems as soon as the project is uploaded. Look at its result first.
+> **What has been tried:** the project was developed on macOS with an M1 processor. On 2026-12-30 the setup and all 213 tests also passed on
+> Windows, Linux and macOS computers of GitHub. Not tried by hand yet: the `winget` commands and the dashboard in a browser on Windows and Linux.
 
 ### What differs between the systems
 

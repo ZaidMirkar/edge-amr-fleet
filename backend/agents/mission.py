@@ -73,6 +73,7 @@ class Mission:
         self._stuck_since: float | None = None
         self._next_round = 0.0
         self._soc = 1.0
+        self._loaded = False                  # something is on board, perhaps from before a restart
         self._charge_rank = 1.0               # charge level when we decided to charge
         self._drop_override: Cell | None = None
         self._lost_at: dict[str, float] = {}
@@ -84,6 +85,8 @@ class Mission:
             self.book.put_row(row, now)
         if "b" in body:
             wish = body["c"]
+            if wish is not None and wish[0] and wish[0] not in self.layout.stations:
+                raise ValueError(f"unknown charger {wish[0]!r}")
             self.work[sender] = PeerWork(
                 {str(k): float(v) for k, v in body["b"]},
                 None if wish is None else (str(wish[0]), float(wish[1])), now,
@@ -104,6 +107,7 @@ class Mission:
     ) -> tuple[str | None, str | None]:
         """Advance the mission. Returns the action for the robot body as (action, item)."""
         now, self._soc = frame.time, frame.battery_soc
+        self._loaded = frame.item is not None
         self.changed = False
         if not self.nav.tracker.path:
             return None, None  # the navigator has not placed us on the map yet
@@ -148,6 +152,11 @@ class Mission:
             task = self.book.tasks[self.following]
             if task.owner != self.robot_id or task.status is not Status.ASSIGNED:
                 self.following = None
+        for task in self.book.owned_by(self.robot_id):
+            # Assigned before a restart. The others wait for us, so we must say that we forgot.
+            if task.status is Status.ASSIGNED and task.id not in (self.current, self.following):
+                self._update(task, now, status=Status.OPEN, epoch=task.epoch + 1, owner="", bid=0.0)
+                self.log.add(now, "task_forgotten", task=task.id)
         current = self._task()
         if current is None or frame.item == current.id:
             return
@@ -210,7 +219,7 @@ class Mission:
         if self.phase in (Phase.TO_CHARGER, Phase.CHARGING):
             return self.phase is Phase.CHARGING and self._soc >= self.cfg.tasks.useful_soc
         if self.current is None:
-            return True
+            return not self._loaded
         return self.cfg.tasks.auction and self.following is None and self.phase in (
             Phase.TO_DROP, Phase.DROPPING
         )

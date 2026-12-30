@@ -22,6 +22,14 @@ True
 False
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_core.py tests/test_system.py` | Settings, geometry, random numbers, differences between systems |
+
 ## Files
 
 | File | Purpose |
@@ -31,6 +39,7 @@ False
 | `geometry.py` | Angles, distances, ray casting |
 | `clock.py` | Real clock and simulated clock |
 | `system.py` | What differs between Windows, macOS and Linux: stopping programs, reading memory use |
+| `untrusted.py` | Checks numbers and names that arrive from other computers |
 | `rng.py` | Independent random streams from one seed |
 | `methods.py` | The five compared methods as lists of settings |
 

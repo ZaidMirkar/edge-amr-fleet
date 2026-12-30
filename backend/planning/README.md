@@ -31,6 +31,15 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 False
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_planning.py` | Each planner is compared with a slow but simple reference |
+| `python -m experiments.planner_speed` | How long a plan takes on your computer |
+
 ## Files
 
 | File | Purpose |

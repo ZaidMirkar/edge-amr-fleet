@@ -58,6 +58,21 @@ python -m backend.main bench          # speed of the simulator
 
 `--config FILE` before the command chooses another [layout or settings](../configs/README.md), `--seed N` another random run.
 
+Run them from the project's main folder. Activate the environment first: `. .venv/bin/activate`, on Windows
+`.venv\Scripts\activate.bat`. `Ctrl+C` stops a command and all robot processes.
+
+| Command | Options after the command (default) |
+|---|---|
+| `dashboard` | `--robots` (5), `--tasks` (25), `--method` `P`, `P-`, `B0+` or `B0` (`P`), `--port` of the web page (8000), `--host` (127.0.0.1), `--control-port` (9700, or a free one if that is in use) |
+| `warehouse` | `--robots` (3), `--tasks` (12), `--method` (`P`), `--port` for control (9700), `--paused` waits for *Start* |
+| `distributed` | `--robots` (3), `--seconds` (10) |
+| `layout` | none |
+| `demo` | `--seconds` (60), `--out` folder for the files (`output`) |
+| `bench` | `--seconds` of each run (20) |
+
+`--verbose` before the command prints more messages. Method `B1` exists only in the experiments. A hall cannot hold more robots than it
+has parking bays.
+
 ## Physical rules of the simulator
 
 - Robots are circles of 0.35 m, people circles of 0.25 m. Nothing passes through a rack, wall, obstacle, robot or person. Contacts

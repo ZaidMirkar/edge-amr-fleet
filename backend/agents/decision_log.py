@@ -37,6 +37,8 @@ TEMPLATES: Mapping[str, str] = {
                     "(completion in {eta:.0f} s).",
     "task_yielded": "{robot} gave up {task}: the shared record now names {other}.",
     "task_reopened": "{robot} put {task} back on offer because {peer} has been silent too long.",
+    "task_forgotten": "{robot} put {task} back on offer: it was assigned before this robot "
+                      "restarted.",
     "task_stranded": "{robot} marked {task} as stranded: the load is on {peer}, which is silent.",
     "task_unreachable": "{robot} gave {task} back because its pickup cannot be reached.",
     "load_missing": "{robot} found no load for {task} at the pickup.",
@@ -70,7 +72,7 @@ class DecisionLog:
     def __init__(self, robot_id: str, keep: int = 200) -> None:
         self.robot_id = robot_id
         self.recent: deque[Decision] = deque(maxlen=keep)
-        self._unsent: list[Decision] = []
+        self._unsent: deque[Decision] = deque(maxlen=keep)  # nobody may be listening
         self.counts: dict[str, int] = {}
 
     def add(self, time: float, rule: str, **values: Any) -> Decision:
@@ -83,6 +85,7 @@ class DecisionLog:
         return decision
 
     def drain(self) -> list[Decision]:
-        """Decisions added since the last call."""
-        out, self._unsent = self._unsent, []
+        """Decisions added since the last call, at most the newest ``keep``."""
+        out = list(self._unsent)
+        self._unsent.clear()
         return out

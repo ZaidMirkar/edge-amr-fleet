@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from backend.core.types import Cell
 from backend.environment.people import Person
 from backend.simulation.network import SimNetwork
 from backend.simulation.world import World
@@ -53,20 +54,36 @@ class FaultSchedule:
     """Applies each fault once, at the first control tick at or after its time.
 
     A pallet is dropped only when nobody is on the spot or too close to brake; until then it waits.
+    If it is to be cleared before it could be dropped, it is not dropped at all.
     """
 
     def __init__(self, faults: Iterable[Fault] = ()) -> None:
         self._pending = sorted(faults, key=lambda f: f.time)
 
     def apply_due(self, world: World, network: SimNetwork | None = None) -> None:
-        waiting = []
+        waiting: list[Fault] = []
         while self._pending and self._pending[0].time <= world.time:
             fault = self._pending.pop(0)
             if fault.action == "block_cells" and not world.can_block(fault.args["cells"]):
                 waiting.append(fault)
+            elif fault.action == "unblock_cells" and waiting:
+                self._clear(fault, waiting, world)
             else:
                 apply_fault(fault, world, network)
         self._pending[:0] = waiting
+
+    @staticmethod
+    def _clear(fault: Fault, waiting: list[Fault], world: World) -> None:
+        """Open the cells that are closed, and forget pallets that still wait for these cells."""
+        cells = [Cell(*c) for c in fault.args["cells"]]
+        dropped_later = {Cell(*c) for f in waiting for c in f.args["cells"]}
+        for i, late in enumerate(waiting):
+            rest = [c for c in late.args["cells"] if Cell(*c) not in cells]
+            waiting[i] = Fault(late.time, late.action, {"cells": rest})
+        waiting[:] = [f for f in waiting if f.args["cells"]]
+        closed = [c for c in cells if c in world.blocked_cells or c not in dropped_later]
+        if closed:
+            world.unblock_cells(closed)
 
 
 def apply_fault(fault: Fault, world: World, network: SimNetwork | None = None) -> None:

@@ -104,7 +104,8 @@ class Person(MovingObstacle):
             if math.dist((self.x, self.y), self.waypoints[self._target]) < 1e-6:
                 self._advance_target()
                 self._rest = REST
-            else:  # shut in; try again later
+            else:  # shut in, or something was dropped on the goal; try the other place later
+                self._advance_target()
                 self._rest = REST
             self._plan(self._known)
             return self._stand()

@@ -31,6 +31,7 @@ class Peer:
     recent: float = float("inf")       # smallest arrival minus sending time in this window
     earlier: float = float("inf")      # the same for the window before
     window_start: float = 0.0
+    is_robot: bool = False             # has sent a STATE, now or before a restart
 
 
 @dataclass
@@ -66,7 +67,8 @@ class PeerTable:
             return False
         if peer is None or packet.boot > peer.boot:
             link = Link.LOST if peer is None else peer.link
-            peer = Peer(packet.sender, packet.boot, now, link, window_start=now)
+            known = peer is not None and peer.is_robot
+            peer = Peer(packet.sender, packet.boot, now, link, window_start=now, is_robot=known)
             self.peers[packet.sender] = peer
         if packet.seq <= peer.seq.get(packet.type, -1):
             self.stats.old += 1
@@ -82,6 +84,7 @@ class PeerTable:
         peer.body[packet.type] = packet.body
         peer.received_at[packet.type] = now
         peer.last_heard = now
+        peer.is_robot |= packet.type is MsgType.STATE
         self.stats.accepted += 1
         return True
 
@@ -89,7 +92,7 @@ class PeerTable:
         """Update every link state. Returns the changes as (peer, old, new)."""
         changes = []
         for peer in self.peers.values():
-            if MsgType.STATE not in peer.body:
+            if not peer.is_robot:
                 continue  # not a robot, for example the source that announces tasks
             silence = now - peer.last_heard
             link = Link.ALIVE
@@ -105,7 +108,7 @@ class PeerTable:
     def with_link(self, *links: Link) -> list[Peer]:
         """Peers in the given states, in ID order so that every run is identical."""
         return [p for _, p in sorted(self.peers.items())
-                if p.link in links and MsgType.STATE in p.body]
+                if p.link in links and p.is_robot]
 
     def latest(self, peer_id: str, kind: MsgType) -> Any | None:
         peer = self.peers.get(peer_id)

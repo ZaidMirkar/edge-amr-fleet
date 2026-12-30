@@ -13,6 +13,7 @@ from enum import IntEnum
 from typing import Any
 
 from backend.core.types import Cell
+from backend.core.untrusted import number, short, whole
 
 
 class Status(IntEnum):
@@ -113,5 +114,6 @@ def pack(task: Task, now: float) -> tuple[Any, ...]:
 
 def unpack(row: Iterable[Any], now: float) -> Task:
     name, px, py, dx, dy, mass, age, left, status, epoch, owner, bid = row
-    return Task(str(name), Cell(px, py), Cell(dx, dy), float(mass), now - age, now + left,
-                Status(status), int(epoch), str(owner), float(bid))
+    return Task(short(name), Cell(whole(px), whole(py)), Cell(whole(dx), whole(dy)),
+                float(number(mass)), now - number(age), now + number(left),
+                Status(status), whole(epoch), short(owner), float(number(bid)))

@@ -3,15 +3,22 @@
 React, TypeScript, three.js and Tailwind. Shows the fleet in 3D (or on a 2D map without WebGL), explains the robots' decisions and
 offers the operator's tools. It loads nothing from the internet: all textures, signs and icons are drawn by the code.
 
+## How to run
+
+In the folder `frontend`. Node.js 20.19 or newer in version 20, otherwise 22.12 or newer. `./setup.sh` or `setup.bat` in the main folder has
+already done the first two steps.
+
 ```bash
-npm ci
+npm ci            # installs the packages
 npm run build     # the gateway serves dist/ at http://127.0.0.1:8000
 npm run check     # types only
 npm run dev       # live reload; start `python -m backend.main dashboard` first
 ```
 
 `GATEWAY=http://127.0.0.1:8001 npm run dev` uses a gateway on another port. In the Windows Command Prompt:
-`set "GATEWAY=http://127.0.0.1:8001" && npm run dev`. Node.js 20.19 or newer is needed.
+`set "GATEWAY=http://127.0.0.1:8001" && npm run dev`.
+
+> **There is no login.** Whoever can open the page can control the simulated warehouse and press the emergency stop.
 
 ## Structure of `src/`
 

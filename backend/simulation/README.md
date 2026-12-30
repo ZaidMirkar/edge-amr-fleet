@@ -25,6 +25,17 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 (2, 0)
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m backend.main demo` | A scripted run without robot programs. Writes a picture and a table to `output/` |
+| `python -m backend.main bench` | How fast the simulator is on your computer |
+| `python -m backend.main warehouse --port 9750` | A live warehouse without a web page. Stop it with Ctrl+C |
+| `python -m pytest tests/test_simulation.py` | Motion, contacts, sensors, faults, repeatability |
+
 ## Files
 
 | File | Purpose |

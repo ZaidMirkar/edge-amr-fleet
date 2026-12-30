@@ -28,7 +28,7 @@ from backend.core.types import ActuatorCommand, Cell
 from backend.hal.remote import pack_frame, unpack_command
 from backend.simulation.faults import FaultSchedule
 from backend.simulation.network import SimNetwork
-from backend.simulation.world import World
+from backend.simulation.world import World, WorldError
 from backend.task_allocation.source import NAME as SOURCE
 from backend.task_allocation.source import TaskSource
 
@@ -58,7 +58,8 @@ class WorldServer:
         overrides: Mapping[str, Any] | None = None,
     ) -> None:
         self.overrides = dict(overrides or {})  # must be those that produced ``cfg``
-        self.cfg, self.config_path, self.observer = cfg, config_path, observer
+        self.cfg, self.observer = cfg, observer
+        self.config_path = Path(config_path).resolve()  # agents start in another folder
         self.world = World(cfg)
         self.conditions = SimNetwork(cfg.network, cfg.seed, self._position)
         self.faults = faults or FaultSchedule()
@@ -92,7 +93,10 @@ class WorldServer:
     ) -> None:
         self.world.add_robot(robot_id, cell, theta, soc)
         self.conditions.join(robot_id)
-        self.bodies[robot_id] = Body(port=free_port())
+        port, taken = free_port(), {b.port for b in self.bodies.values()}
+        while port in taken:  # given to a robot that has not opened it yet
+            port = free_port()
+        self.bodies[robot_id] = Body(port=port)
         self.homes[robot_id] = cell
         self._spawn(robot_id)
 
@@ -130,6 +134,7 @@ class WorldServer:
                     body.process.wait(timeout=3)
                 except subprocess.TimeoutExpired:
                     body.process.kill()
+                    body.process.wait()
         self._sock.close()
         self._source_sock.close()
 
@@ -137,9 +142,14 @@ class WorldServer:
 
     def wait_until_connected(self, timeout: float = 20.0) -> None:
         deadline = time.perf_counter() + timeout
+        greeted = 0.0
         while any(b.address is None for b in self.bodies.values()):
             self._receive()
-            if time.perf_counter() > deadline:
+            now = time.perf_counter()
+            if now - greeted > 0.5:  # or the first ones give up while the last ones still start
+                self._greet()
+                greeted = now
+            if now > deadline:
                 missing = [r for r, b in self.bodies.items() if b.address is None]
                 raise TimeoutError(f"agent processes did not start: {missing}")
             time.sleep(0.02)
@@ -161,8 +171,12 @@ class WorldServer:
             body = self.bodies.get(robot_id)
             if body is None:
                 continue
+            try:
+                self.world.apply(robot_id, ActuatorCommand() if stop else command)
+            except (WorldError, TypeError) as exc:  # the watchdog stops the robot if this goes on
+                log.warning("ignored an impossible command for %s: %s", robot_id, exc)
+                continue
             body.address, body.heard = address, time.perf_counter()
-            self.world.apply(robot_id, ActuatorCommand() if stop else command)
 
     def _send_frame(self, robot_id: str, frame: bytes | None) -> None:
         body = self.bodies[robot_id]
@@ -199,11 +213,16 @@ class WorldServer:
                     except OSError as exc:
                         log.debug("job announcement not sent: %s", exc)
 
-    def idle(self) -> None:
-        """Paused: time stands still. Only tell the agents that we are still here."""
+    def _greet(self) -> None:
+        """Tell the agents that we are here, although there is nothing to sense."""
         for robot_id in self.bodies:
             if not self.world.robots[robot_id].failed:
                 self._send_frame(robot_id, None)
+
+    def idle(self) -> None:
+        """Paused: time stands still. Only tell the agents that we are still here."""
+        self._follow_failures()
+        self._greet()
         self._receive()
         time.sleep(0.1)
         self._next = time.perf_counter()

@@ -88,7 +88,20 @@ export function useSnapshot(): { snap: Snapshot | null; connected: boolean } {
 export function useLayout(connected: boolean): Layout | null {
   const [layout, setLayout] = useState<Layout | null>(null);
   useEffect(() => {
-    if (connected) get<Layout>("/api/layout").then(setLayout).catch(console.error);
+    if (!connected) return;
+    let active = true;
+    const load = async () => {
+      while (active) {
+        try {
+          const fresh = await get<Layout>("/api/layout");
+          // The same object if nothing changed, or the 3D hall would be built again.
+          setLayout((old) => (JSON.stringify(old) === JSON.stringify(fresh) ? old : fresh));
+          return;
+        } catch { await new Promise((done) => setTimeout(done, 1000)); }
+      }
+    };
+    void load();
+    return () => { active = false; };
   }, [connected]);
   return layout;
 }

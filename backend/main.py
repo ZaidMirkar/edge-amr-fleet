@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import logging
+import socket
 import sys
 import time
 from pathlib import Path
 
-from backend.core.config import DEFAULT_CONFIG, Config, load_config
+from backend.core.config import DEFAULT_CONFIG, Config, ConfigError, load_config
 from backend.core.methods import METHODS
 from backend.core.system import (
     ignore_stop_requests,
@@ -23,6 +24,8 @@ from backend.simulation.faults import Fault, FaultSchedule
 from backend.simulation.lockstep import LockstepRunner
 from backend.simulation.trace import Trace
 from backend.simulation.world import World
+
+CONTROL_PORT = 9700  # as in simulation/session.py, which is only loaded when it is needed
 
 
 def cmd_layout(cfg: Config, args: argparse.Namespace) -> None:
@@ -68,9 +71,12 @@ def cmd_distributed(cfg: Config, args: argparse.Namespace) -> None:
     """One operating-system process per robot, in real time."""
     from backend.simulation.server import WorldServer
 
+    parking = World(cfg).layout.stations_of(StationKind.PARKING)
+    if not 1 <= args.robots <= len(parking):
+        raise SystemExit(f"This hall has parking for 1 to {len(parking)} robots")
+    stop_requests_as_interrupt()  # also stop the robots' processes
     server = WorldServer(cfg, args.config)
     try:
-        parking = server.world.layout.stations_of(StationKind.PARKING)
         for i, station in enumerate(parking[:args.robots], start=1):
             server.add_robot(f"R{i:02d}", station.cell)
         server.wait_until_connected()
@@ -80,38 +86,58 @@ def cmd_distributed(cfg: Config, args: argparse.Namespace) -> None:
         server.run(args.seconds)
         ticks = round(args.seconds * cfg.simulation.control_hz)
         print(f"{args.seconds:.0f} s in real time, {server.late_ticks} of {ticks} ticks late")
+    except KeyboardInterrupt:
+        pass
     finally:
+        ignore_stop_requests()
         server.close()
 
 
 def cmd_warehouse(cfg: Config, args: argparse.Namespace) -> None:
     """The simulated warehouse with one process per robot, controlled from the dashboard."""
-    from backend.simulation.session import Session
+    from backend.simulation.session import RequestError, Session
 
-    session = Session(args.port, args.config, args.robots, args.tasks, args.method,
-                      args.seed or 1, args.paused)
-    print(f"warehouse running, control port {session.address[1]}; stop with Ctrl+C", flush=True)
-    stop_requests_as_interrupt()  # also stop the robots' processes
+    stop_requests_as_interrupt()  # before the first robot process starts, so that none is left over
+    session = None
     try:
+        session = Session(args.port, args.config, args.robots, args.tasks, args.method,
+                          cfg.seed, args.paused)
+        print(f"warehouse running, control port {session.address[1]}; stop with Ctrl+C", flush=True)
         session.run()
+    except RequestError as exc:
+        raise SystemExit(str(exc)) from None
     except KeyboardInterrupt:
         pass
     finally:
         # Ctrl+C reaches us from the terminal and again from the ``dashboard`` command.
         ignore_stop_requests()
-        session.close()
+        if session is not None:
+            session.close()
+
+
+def _control_port(wanted: int | None) -> int:
+    """The usual port, or any free one if another warehouse is running already."""
+    for port in (CONTROL_PORT, 0) if wanted is None else (wanted,):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            free: int = sock.getsockname()[1]
+            return free
+    raise SystemExit(f"UDP port {wanted} is in use. Is another warehouse running?")
 
 
 def cmd_dashboard(cfg: Config, args: argparse.Namespace) -> None:
     """Start the simulated warehouse and the dashboard server as two separate programs."""
     if not (Path(__file__).resolve().parents[1] / "frontend" / "dist").is_dir():
         raise SystemExit("The dashboard is not built. Run: cd frontend && npm ci && npm run build")
-    python, port = sys.executable, str(args.port)
+    python, port, control = sys.executable, str(args.port), str(_control_port(args.control_port))
     warehouse = [python, "-m", "backend.main", "--config", str(args.config),
-                 "--seed", str(args.seed or 1), "warehouse", "--robots", str(args.robots),
-                 "--tasks", str(args.tasks), "--method", args.method]
+                 "--seed", str(cfg.seed), "warehouse", "--robots", str(args.robots),
+                 "--tasks", str(args.tasks), "--method", args.method, "--port", control]
     gateway = [python, "-m", "backend.gateway.app", "--config", str(args.config), "--port", port,
-               "--host", args.host]
+               "--host", args.host, "--control", control]
     stop_requests_as_interrupt()
     programs = [start_program(c) for c in (warehouse, gateway)]
     shown = "127.0.0.1" if args.host == "0.0.0.0" else args.host
@@ -168,18 +194,21 @@ def main() -> None:
     dist.add_argument("--robots", type=int, default=3)
     dist.add_argument("--seconds", type=float, default=10.0)
     dist.set_defaults(run=cmd_distributed)
+    methods = [m for m in METHODS if m != "B1"]  # B1 exists only in the experiments
     house = commands.add_parser("warehouse", help="run the simulated warehouse for the dashboard")
     house.add_argument("--robots", type=int, default=3)
     house.add_argument("--tasks", type=int, default=12)
-    house.add_argument("--method", choices=list(METHODS), default="P")
-    house.add_argument("--port", type=int, default=9700)
+    house.add_argument("--method", choices=methods, default="P")
+    house.add_argument("--port", type=int, default=CONTROL_PORT)
     house.add_argument("--paused", action="store_true", help="wait for Start in the dashboard")
     house.set_defaults(run=cmd_warehouse)
     board = commands.add_parser("dashboard", help="simulated warehouse and dashboard together")
     board.add_argument("--robots", type=int, default=5)
     board.add_argument("--tasks", type=int, default=25)
-    board.add_argument("--method", choices=list(METHODS), default="P")
+    board.add_argument("--method", choices=methods, default="P")
     board.add_argument("--port", type=int, default=8000)
+    board.add_argument("--control-port", type=int, help="UDP port between the two programs "
+                       f"(default: {CONTROL_PORT}, or a free one if that is in use)")
     board.add_argument("--host", default="127.0.0.1", help="0.0.0.0 lets other devices on the "
                        "network open it. There is no login")
     board.set_defaults(run=cmd_dashboard)
@@ -188,8 +217,11 @@ def main() -> None:
     bench.set_defaults(run=cmd_bench)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
-    cfg = load_config(args.config, {} if args.seed is None else {"seed": args.seed})
-    args.run(cfg, args)
+    try:
+        cfg = load_config(args.config, {} if args.seed is None else {"seed": args.seed})
+        args.run(cfg, args)
+    except ConfigError as exc:
+        raise SystemExit(f"Error in the settings: {exc}") from None
 
 
 if __name__ == "__main__":

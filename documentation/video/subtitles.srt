@@ -1,0 +1,211 @@
+1
+00:00:00,600 --> 00:00:02,067
+It is two in the morning.
+
+2
+00:00:02,067 --> 00:00:05,235
+Orders are waiting, and the warehouse is almost empty.
+
+3
+00:00:05,235 --> 00:00:07,406
+Six robots share these narrow aisles.
+
+4
+00:00:07,406 --> 00:00:09,519
+And nobody is directing the traffic.
+
+5
+00:00:14,600 --> 00:00:18,583
+Usually, one central computer tells every robot where to go.
+
+6
+00:00:18,583 --> 00:00:20,575
+If it fails, everything stops.
+
+7
+00:00:20,575 --> 00:00:23,164
+So here, every robot thinks for itself.
+
+8
+00:00:23,164 --> 00:00:24,093
+Let's see how.
+
+9
+00:00:27,600 --> 00:00:28,153
+Meet R03.
+
+10
+00:00:28,153 --> 00:00:29,074
+First question:
+
+11
+00:00:29,074 --> 00:00:29,749
+where am I?
+
+12
+00:00:29,749 --> 00:00:33,680
+Its wheels slip a little, so counting their turns is not enough.
+
+13
+00:00:33,680 --> 00:00:41,234
+An extended Kalman filter corrects the position with floor markers and a laser scanner, and it always knows how sure it is.
+
+14
+00:00:41,234 --> 00:00:43,874
+This runs inside every robot, all the time.
+
+15
+00:00:47,600 --> 00:00:48,558
+Second question:
+
+16
+00:00:48,558 --> 00:00:49,635
+who takes the job?
+
+17
+00:00:49,635 --> 00:00:51,250
+The robots hold an auction.
+
+18
+00:00:51,250 --> 00:00:55,739
+Each one estimates when it could deliver, and sends that bid to the others.
+
+19
+00:00:55,739 --> 00:00:57,474
+The lowest bid takes the job.
+
+20
+00:00:57,474 --> 00:00:58,851
+There is no auctioneer.
+
+21
+00:00:58,851 --> 00:01:03,638
+Every robot keeps its own copy of the job list, and compares it with the others.
+
+22
+00:01:07,600 --> 00:01:07,967
+Third:
+
+23
+00:01:07,967 --> 00:01:08,578
+which way?
+
+24
+00:01:08,578 --> 00:01:10,351
+Two algorithms work together.
+
+25
+00:01:10,351 --> 00:01:16,527
+When a pallet blocks an aisle, D* Lite repairs the distance map, instead of starting again from zero.
+
+26
+00:01:16,527 --> 00:01:20,624
+Then SIPP, safe interval path planning, searches in space and time.
+
+27
+00:01:20,624 --> 00:01:23,314
+It knows the plans of the other robots, too.
+
+28
+00:01:23,314 --> 00:01:24,353
+So it can decide:
+
+29
+00:01:24,353 --> 00:01:27,044
+do I wait two seconds here, or drive around?
+
+30
+00:01:32,600 --> 00:01:33,882
+But plans can clash.
+
+31
+00:01:33,882 --> 00:01:40,742
+So before a robot enters a cell, it must claim it by radio, and wait until every robot nearby has answered.
+
+32
+00:01:40,742 --> 00:01:44,012
+The idea goes back to Ricart and Agrawala, in 1981.
+
+33
+00:01:44,012 --> 00:01:48,371
+The robot that would lose more time goes first, and the other waits.
+
+34
+00:01:48,371 --> 00:01:50,487
+And in the log, you can read why.
+
+35
+00:01:55,600 --> 00:02:01,251
+If robots wait for each other in a circle, a wait-for graph finds it, and one of them backs away.
+
+36
+00:02:01,251 --> 00:02:04,980
+And when somebody walks by, the safety shield has the last word.
+
+37
+00:02:04,980 --> 00:02:06,728
+Twenty times a second it asks:
+
+38
+00:02:06,728 --> 00:02:08,185
+can I still stop in time?
+
+39
+00:02:08,185 --> 00:02:10,049
+It can only slow the robot down.
+
+40
+00:02:14,600 --> 00:02:16,013
+Then R03 breaks down.
+
+41
+00:02:16,013 --> 00:02:19,242
+After three seconds of silence, the others know.
+
+42
+00:02:19,242 --> 00:02:23,143
+A job it had not collected yet goes back into the auction.
+
+43
+00:02:23,143 --> 00:02:24,758
+The others keep working.
+
+44
+00:02:24,758 --> 00:02:26,439
+No server had to step in.
+
+45
+00:02:26,439 --> 00:02:29,870
+And once it is repaired, R03 simply joins in again.
+
+46
+00:02:30,600 --> 00:02:31,324
+Does it work?
+
+47
+00:02:31,324 --> 00:02:35,723
+In hundreds of simulated robot hours, no robot touched another robot or a rack.
+
+48
+00:02:35,723 --> 00:02:40,456
+The fleet finished five to nine percent sooner than robots that simply stop and wait.
+
+49
+00:02:40,456 --> 00:02:43,351
+Our goal was twenty percent, so there is more to do.
+
+50
+00:02:46,600 --> 00:02:49,563
+This is a simulation, not yet a real warehouse.
+
+51
+00:02:49,563 --> 00:02:53,787
+But the robot programs are real, and they talk over a real network.
+
+52
+00:02:53,787 --> 00:02:54,859
+No central brain.
+
+53
+00:02:54,859 --> 00:02:57,128
+Just robots that talk to each other.

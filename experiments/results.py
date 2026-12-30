@@ -85,14 +85,15 @@ def tests(rows: Rows) -> list[str]:
            "A test marked with a number of cases runs once for each set of inputs.", ""]
     summary = []
     for name, cases in files.items():
-        title, covers = AREAS[name.removeprefix("test_")]
+        title, covers = AREAS.get(name.removeprefix("test_"), (name, ""))
         good = sum(c["result"] == "passed" for c in cases)
         summary.append((title, covers, f"{good} / {len(cases)}",
                         f"{sum(float(c['seconds']) for c in cases):.0f}"))
     out += [table(("Area", "Covers", "Passed", "Seconds"), summary), "",
             "The time depends on how busy the computer is.", ""]
     for name, cases in files.items():
-        out += [f"### {AREAS[name.removeprefix('test_')][0]}: `tests/{name}.py`", ""]
+        title = AREAS.get(name.removeprefix("test_"), (name, ""))[0]
+        out += [f"### {title}: `tests/{name}.py`", ""]
         groups: dict[str, Rows] = defaultdict(list)
         for c in cases:
             groups[c["test"].split("[")[0]].append(c)
@@ -151,7 +152,7 @@ def evaluation() -> list[str]:
             ("Contacts between robots, all trials", "robot_collisions", 0),
             ("Contacts with racks, all trials", "rack_collisions", 0),
             ("Near misses, all trials", "near_misses", 0),
-            ("Cells held by two robots, all trials", "double_holds", 0),
+            ("Cells held by two robots, control steps in all trials", "double_holds", 0),
             ("Deadlocks per trial", "deadlocks", 1),
             ("Deadlock recovery, s", "deadlock_recovery_s", 2),
             ("Reroutes per trial", "reroutes", 1),

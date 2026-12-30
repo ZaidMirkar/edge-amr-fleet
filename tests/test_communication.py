@@ -10,8 +10,8 @@ from hypothesis import strategies as st
 from backend.communication.codec import MsgType, Packet, PacketError, decode, encode
 from backend.communication.peers import Link, PeerTable
 from backend.communication.radio import Radio
-from backend.communication.udp import UdpTransport
-from backend.core.config import NetworkConfig
+from backend.communication.udp import UdpTransport, parse_address
+from backend.core.config import NetworkConfig, load_config
 from backend.simulation.network import SimNetwork
 
 
@@ -182,3 +182,18 @@ def test_clock_drift_and_a_bad_first_impression_do_not_cut_a_peer_off(cfg):
         return sum(ok[-1500:]) / 1500
     assert share_accepted(lambda i: 0.02 + 2e-3 * i * 0.1) == 1.0   # the clocks drift apart
     assert share_accepted(lambda i: -5.0 if i < 3 else 0.02) == 1.0  # we were behind at the start
+
+
+def test_an_impossible_port_is_refused():
+    with pytest.raises(ValueError):
+        parse_address("127.0.0.1:99999")
+
+
+def test_a_robot_that_restarts_and_falls_silent_is_still_missed():
+    """Its first packet after the restart may be of any type. It must not count as reachable."""
+    table = PeerTable("R01", load_config().communication)
+    table.accept(Packet(MsgType.STATE, "R02", 1, 0, 0.0, {}), 0.0)
+    table.refresh(0.1)
+    table.accept(Packet(MsgType.TASKS, "R02", 2, 0, 0.0, {}), 1.0)
+    table.refresh(1.1)
+    assert [new for _, _, new in table.refresh(60.0)] == [Link.LOST]

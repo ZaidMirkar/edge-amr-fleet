@@ -50,9 +50,11 @@ def pose_fix(message: Any) -> PoseFix:
 def range_scan(message: Any, beams: int) -> RangeScan:
     """sensor_msgs/LaserScan reduced to ``beams`` evenly spaced directions, starting straight ahead
     and going counter-clockwise. Of several readings per direction the shortest is kept. A direction
-    without any reading counts as free up to the maximum range."""
+    without any reading counts as free up to the maximum range. Minus infinity is ROS's sign for
+    "too close to measure" (REP 117), so it counts as an obstacle at the minimum range."""
     ranges = np.asarray(message.ranges, dtype=float)
     limit = float(message.range_max)
+    ranges = np.where(np.isneginf(ranges), message.range_min, ranges)
     ranges = np.where(np.isfinite(ranges) & (ranges >= message.range_min), ranges, limit)
     angles = message.angle_min + message.angle_increment * np.arange(len(ranges))
     slots = np.round(angles / (2 * np.pi / beams)).astype(int) % beams

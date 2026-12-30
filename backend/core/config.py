@@ -1,11 +1,12 @@
 """Typed configuration loaded from YAML.
 
-Unknown keys, missing keys, wrong types and impossible values all raise ``ConfigError``, so a
-typing mistake cannot silently change an experiment.
+Unknown keys, missing keys, repeated keys, wrong types and impossible values all raise
+``ConfigError``, so a typing mistake cannot silently change an experiment.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -265,7 +266,12 @@ def _build(cls: type, data: Any, path: str) -> Any:
             valid = isinstance(value, int) or (expected is float and isinstance(value, float))
             if isinstance(value, bool) or not valid:
                 raise ConfigError(f"{where} must be {expected.__name__}, got {value!r}")
-            values[name] = expected(value)
+            try:
+                values[name] = expected(value)
+            except OverflowError:
+                raise ConfigError(f"{where} is too large") from None
+            if not math.isfinite(values[name]):  # YAML knows .nan and .inf
+                raise ConfigError(f"{where} must be a normal number, got {value!r}")
         else:
             values[name] = _build(expected, value, where)
     return cls(**values)
@@ -280,11 +286,24 @@ def _merge(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+class _Loader(yaml.SafeLoader):
+    """Plain YAML would silently use only the last of two sections with the same name."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        seen = set()
+        for key in (k for k, _ in node.value if isinstance(k, yaml.ScalarNode)):
+            if key.value in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"{key.value!r} appears twice", key.start_mark)
+            seen.add(key.value)
+        return super().construct_mapping(node, deep)
+
+
 def _read(path: Path, depth: int = 0) -> Mapping[str, Any]:
     """A YAML file. With ``extends: other.yaml`` it only holds what differs from that file."""
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
+        data = yaml.load(path.read_text(encoding="utf-8"), _Loader)
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
         raise ConfigError(f"cannot read {path}: {exc}") from exc
     if not isinstance(data, Mapping):
         raise ConfigError(f"{path} must contain a mapping")

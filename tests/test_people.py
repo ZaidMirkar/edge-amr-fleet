@@ -124,3 +124,12 @@ def test_people_among_a_working_fleet(cfg):
         person(world, f"P{i}", a, b, speed=1.0)
     fleet.run(60)
     assert not [e for e in world.events if "collision" in e.kind]
+
+
+def test_person_turns_back_if_the_goal_is_blocked(cfg):
+    world = World(cfg)
+    walker = person(world, "P1", (4, 5), (4, 12), speed=1.0)
+    for _ in range(80):
+        world.step()
+    world.block_cells([Cell(4, 12)])
+    assert Cell(4, 5) in watch(world, 30)[walker.id]

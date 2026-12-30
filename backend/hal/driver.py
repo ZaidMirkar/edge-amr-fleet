@@ -34,7 +34,11 @@ class RobotDriver(Protocol):
         ...
 
     def read(self) -> SensorFrame | None:
-        """Newest sensor frame, or None if nothing has arrived since the last call."""
+        """The next sensor frame, or None if nothing has arrived since the last call.
+
+        Odometry is the motion since the previous frame. So deliver queued frames one by one, oldest
+        first, or add up the odometry of those that are left out.
+        """
         ...
 
     def write(self, command: ActuatorCommand) -> None:

@@ -83,6 +83,7 @@ Drive a robot by hand to every corner and repeat. Robots are treated as silent a
 ```bash
 sudo apt install python3-numpy python3-yaml python3-msgpack python3-pip
 sudo git clone <your copy of this project> /opt/edge-amr-fleet && cd /opt/edge-amr-fleet
+sudo chown -R "$USER" .             # colcon writes into this folder
 sudo pip install --break-system-packages --no-deps -e .
 source /opt/ros/jazzy/setup.bash
 cd ros2_ws && colcon build && source install/setup.bash
@@ -91,6 +92,8 @@ ros2 launch edge_amr agent.launch.py robot:=R01
 
 Addresses are in `ros2_ws/src/edge_amr/config/fleet.yaml`. System packages are used on purpose, so that ROS and this
 project share one NumPy. The robot code's tests pass with NumPy 1.26.4, PyYAML 6.0.1 and msgpack 1.0.3.
+
+The topics are in the namespace of the robot, for example `/R01/odom`.
 
 | Topic | Type | Direction |
 |---|---|---|
@@ -123,7 +126,7 @@ Do not skip a stage. Keep a person at the hardware stop throughout.
 
 | Stage | Setup | Go on when |
 |---|---|---|
-| 1 | Wheels off the ground | Wheels turn the right way. They stop when the agent is killed and when odometry is unplugged |
+| 1 | Wheels off the ground | Wheels turn the right way. They stop when the agent is killed when odometry is unplugged and when the lidar is unplugged |
 | 2 | One robot, `cruise_speed: 0.3`, open floor | It stops before a box placed in its way, 20 of 20 times |
 | 3 | One robot, all routes | It never touches a rack, and the position error is below 5 cm |
 | 4 | Two robots, 0.3 m/s, head-on and crossing | One always gives way |
@@ -134,7 +137,7 @@ Do not skip a stage. Keep a person at the hardware stop throughout.
 ## 9. Watch the resources
 
 ```bash
-top -p $(pgrep -f edge_amr)         # CPU and memory
+top -p $(pgrep -d, -f edge_amr)       # CPU and memory
 vcgencmd measure_temp               # Raspberry Pi
 tegrastats                          # Jetson
 ```

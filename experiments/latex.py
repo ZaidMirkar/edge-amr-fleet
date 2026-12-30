@@ -17,7 +17,7 @@ from typing import Any
 
 import numpy as np
 
-from experiments.analyze import NAMES, SOURCE, interval, load, summary
+from experiments.analyze import NAMES, interval, load, summary
 from experiments.evaluate import plan
 
 RESULTS, OUT = Path("documentation/results"), Path("documentation/latex/generated")
@@ -53,7 +53,7 @@ def table(spec: str, head: list[str], rows: list[list[Any]]) -> str:
 
 def learning() -> str:
     """The learned policy against the classical one, or that this is still open."""
-    path = Path("output/learning/test.csv")
+    path = RESULTS / "learning-test.csv"
     if not path.exists():
         return ("Training of this policy had not finished when this version was built. No result "
                 "is reported and no benefit is claimed.")
@@ -74,7 +74,7 @@ def label(scenario: str, robots: Any) -> str:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    trials, compared = load(SOURCE), read("comparisons.csv")
+    trials, compared = load(RESULTS / "trials.csv"), read("comparisons.csv")
     lines = {(r["scenario"], r["robots"], r["method"]): r for r in summary(trials)}
     macros: dict[str, str] = {}
 

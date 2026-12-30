@@ -32,12 +32,14 @@ from backend.communication.udp import UdpTransport, parse_address
 from backend.core.config import DEFAULT_CONFIG, load_config
 from backend.core.methods import LABELS
 from backend.core.types import Cell
+from backend.core.untrusted import whole
 from backend.gateway.observer import FleetView
 from backend.simulation.session import CONTROL_PORT
 
 log = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 PUSH_HZ = 10
+MAX_RULES = 1200  # bytes; the rules and the packet around them must fit into one packet
 mimetypes.add_type("text/javascript", ".js")  # some Windows computers say text/plain
 
 
@@ -51,10 +53,14 @@ class Gateway:
         self.cfg = load_config(config_path)
         self.view = FleetView(self.cfg)
         self.external = bool(robots)
-        self.transport = UdpTransport(("0.0.0.0" if robots else "127.0.0.1", 0), robots)
+        self.transport = UdpTransport(
+            ("0.0.0.0" if robots else "127.0.0.1", 0),
+            # Packets arrive from a number, so a name such as "localhost" must become one.
+            {r: (socket.gethostbyname(h), p) for r, (h, p) in (robots or {}).items()})
         self.truth: dict[str, Any] = {}
         self.rules = SiteRules()
         self.browsers: set[WebSocket] = set()
+        self._closing: set[asyncio.Task[None]] = set()
         self._control = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._control.connect(control)
         self._control.setblocking(False)
@@ -77,13 +83,18 @@ class Gateway:
     async def request(self, command: str, args: dict[str, Any]) -> str:
         """Carry out a request. Raises ValueError with a readable reason if refused."""
         if command == "estop":
-            self._set_rules(bool(args.get("on", True)), self.rules.zones)
+            on = args.get("on", True)
+            if not isinstance(on, bool):  # null must not release the stop
+                raise ValueError("Say true or false for the emergency stop")
+            self._set_rules(on, self.rules.zones)
             return "Emergency stop sent" if self.rules.stop else "Emergency stop released"
         if command == "zone":
             zones = {name: cells for name, cells in self.rules.zones}
             name, cells = str(args["name"])[:30], args.get("cells")
             if cells:
-                zones[name] = frozenset(Cell(int(x), int(y)) for x, y in cells)
+                zones[name] = frozenset(Cell(whole(x), whole(y)) for x, y in cells)
+                if not all(self.view.layout.in_bounds(c) for c in zones[name]):
+                    raise ValueError("The zone is outside the map")
                 total = sum(len(z) for z in zones.values())
                 if total > 200:
                     raise ValueError("Restricted zones may cover at most 200 cells")
@@ -109,7 +120,10 @@ class Gateway:
 
     def _set_rules(self, stop: bool, zones: tuple[tuple[str, frozenset[Cell]], ...]) -> None:
         version = max(self.rules.version + 1, time.time_ns() // 1_000_000)
-        self.rules = SiteRules(version, stop, zones)
+        rules = SiteRules(version, stop, zones)
+        if len(msgpack.packb(rules.body())) > MAX_RULES:
+            raise ValueError("Too many restricted zones. Open one first")
+        self.rules = rules
         self._send_rules()
 
     def _send_rules(self) -> None:
@@ -129,18 +143,25 @@ class Gateway:
                 return
             except OSError:
                 return  # the warehouse process is not running
-            kind, content = msgpack.unpackb(data, strict_map_key=False)
-            if kind == "truth":
-                self._heard = time.monotonic()
-                self.truth = content
-                if content["setup"]["id"] != self.view.run:
-                    self.view.restart(content["setup"]["id"])
-                    self.rules = SiteRules()
-                self.transport.peers = {
-                    r: ("127.0.0.1", row[10]) for r, row in content["robots"].items()
-                }
-            elif content[0] in self._pending and not self._pending[content[0]].done():
-                self._pending[content[0]].set_result((bool(content[1]), str(content[2])))
+            try:
+                self._use_control(data)
+            except (ValueError, TypeError, KeyError, IndexError, AttributeError,
+                    msgpack.UnpackException) as exc:
+                log.warning("ignored a malformed control message: %r", exc)
+
+    def _use_control(self, data: bytes) -> None:
+        kind, content = msgpack.unpackb(data, strict_map_key=False)
+        if kind == "truth":
+            run = content["setup"]["id"]
+            peers = {r: ("127.0.0.1", row[10]) for r, row in content["robots"].items()}
+            self._heard = time.monotonic()
+            self.truth = content
+            if run != self.view.run:
+                self.view.restart(run)
+                self.rules = SiteRules()
+            self.transport.peers = peers
+        elif content[0] in self._pending and not self._pending[content[0]].done():
+            self._pending[content[0]].set_result((bool(content[1]), str(content[2])))
 
     async def work(self) -> None:
         self._begin = time.monotonic()
@@ -160,6 +181,9 @@ class Gateway:
             heard = [data for data, sender in self.transport.receive() if sender in ports]
             if self.view.run is not None:
                 self.view.hear(heard, now)
+                # After a restart of this program the robots still know the rules. Learn them.
+                self.rules = max([self.rules, *self.view.seen_rules.values()],
+                                 key=lambda r: r.version)
                 self.view.advance(now, self.truth)
             if wall - last_rules > 1.0:
                 last_rules = wall
@@ -180,6 +204,14 @@ class Gateway:
                 await asyncio.wait_for(browser.send_text(text), 1.0)
             except (TimeoutError, RuntimeError, WebSocketDisconnect):
                 self.browsers.discard(browser)
+                # Closed, so that the page notices and connects again.
+                task = asyncio.create_task(self._drop(browser))
+                self._closing.add(task)
+                task.add_done_callback(self._closing.discard)
+
+    async def _drop(self, browser: WebSocket) -> None:
+        with contextlib.suppress(TimeoutError, RuntimeError, WebSocketDisconnect):
+            await asyncio.wait_for(browser.close(1011), 5.0)
 
     def close(self) -> None:
         self.transport.close()
@@ -236,7 +268,7 @@ def create_app(gateway: Gateway) -> FastAPI:
             if not isinstance(args, dict):
                 raise ValueError("Expected an object")
             return {"message": await gateway.request(command, args)}
-        except (ValueError, KeyError, TypeError) as exc:
+        except (ValueError, KeyError, TypeError, OverflowError) as exc:
             raise HTTPException(400, str(exc)) from exc
 
     @app.websocket("/ws")
@@ -248,8 +280,9 @@ def create_app(gateway: Gateway) -> FastAPI:
         gateway.browsers.add(browser)
         try:
             while True:
-                await browser.receive_text()
-        except WebSocketDisconnect:
+                if (await browser.receive())["type"] == "websocket.disconnect":
+                    break
+        finally:
             gateway.browsers.discard(browser)
 
     if WEB_ROOT.is_dir():

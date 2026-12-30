@@ -8,6 +8,7 @@ from backend.agents.localization import Localizer
 from backend.agents.perception import Perception
 from backend.agents.tracking import PathTracker
 from backend.collision_avoidance.shield import safe_speed, stopping_distance
+from backend.communication.codec import MsgType, Packet, encode
 from backend.core.config import load_config
 from backend.core.types import Cell, Odometry, Pose, PoseFix
 from backend.environment.layout import StationKind
@@ -225,3 +226,47 @@ def test_actions_through_the_actuator_command(cfg):
     assert frame.item == "I1" and frame.charging
     world.apply("R01", ActuatorCommand(action="drop"))
     assert world.sense()["R01"].item is None
+
+
+STATE = {"p": (8.5, 11.5, 0.0), "v": 0.0, "n": 1, "c": [], "k": {}, "w": (), "ws": 0, "cy": False,
+         "pk": False, "a": False}
+ROW = ("T9", 4, 20, 3, 0, 10.0, 1.0, 100.0, 0, 0, "", 0.0)
+
+
+def _row(place, value):
+    return {"t": [(*ROW[:place], value, *ROW[place + 1:])], "b": [], "c": None}
+
+
+@pytest.mark.parametrize("kind, body", [
+    (MsgType.STATE, {**STATE, "k": None}), (MsgType.STATE, {**STATE, "k": {"R01": 5}}),
+    (MsgType.STATE, {**STATE, "p": ("a", 1, 2)}), (MsgType.STATE, {**STATE, "v": "x"}),
+    (MsgType.STATE, {**STATE, "p": (float("inf"), 1.0, 2.0)}),
+    (MsgType.STATE, {**STATE, "c": [("a,b", 0, 1, True)]}),
+    (MsgType.STATE, {**STATE, "c": [(5, 0, 1, True)]}),
+    (MsgType.STATE, {**STATE, "c": [("6,11", 0, "x", False)]}),
+    (MsgType.INTENT, {"u": "x", "r": []}), (MsgType.INTENT, {"u": 0, "r": [("a", 11, 0, 10)]}),
+    (MsgType.TASKS, _row(1, "a")), (MsgType.TASKS, _row(1, 4.5)),
+    (MsgType.TASKS, _row(9, float("inf"))), (MsgType.TASKS, _row(0, "T" * 1200)),
+    (MsgType.TASKS, {"t": [], "b": [], "c": ("C99", 0.1)}),
+    (MsgType.RULES, {"v": float("inf"), "s": False, "z": []}),
+])
+def test_wrong_types_are_refused_on_arrival(cfg, kind, body):
+    """Stored unchecked, each of these once crashed the robot in a later step."""
+    fleet = Fleet(cfg)
+    fleet.add_robot("R01", Cell(5, 11), 0.0)
+    fleet.network.join("ODD")
+    agent = fleet.agents["R01"]
+    agent.visit([Cell(24, 11)])
+    fleet.network.send("ODD", encode(Packet(MsgType.STATE, "ODD", 0, 0, 0.0, STATE)), 0.0)
+    fleet.run(0.5)
+    now = fleet.world.time
+    fleet.network.send("ODD", encode(Packet(kind, "ODD", 0, 1, now, body)), now)
+    fleet.run(1.0)
+    assert agent.peers.stats.malformed == 1
+
+
+def test_unheard_decisions_do_not_pile_up():
+    log = DecisionLog("R01", keep=5)
+    for i in range(20):
+        log.add(float(i), "released")
+    assert [d.time for d in log.drain()] == [15, 16, 17, 18, 19] and log.drain() == []

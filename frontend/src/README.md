@@ -23,6 +23,9 @@ gateway ──snapshot──► api.ts ──► App.tsx ──► components/  
 
 Folders: [components](components/README.md), [scene](scene/README.md).
 
+**How to run:** `npm run dev` in `frontend`, while `python -m backend.main dashboard` runs in a second terminal. `npm run check` finds type
+errors. More: [Dashboard](../README.md).
+
 ## Think about it
 
 1. Why does the page not simply ask for the state once a second?

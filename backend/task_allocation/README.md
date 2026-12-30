@@ -23,6 +23,14 @@ True
 'R02'
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_tasks.py` | Auction, records, failures and whole fleets. Takes a few minutes |
+
 ## Files
 
 | File | Purpose |

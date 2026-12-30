@@ -23,6 +23,16 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 True
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m backend.main layout` | The default hall, drawn with letters |
+| `python -m backend.main --config configs/layouts/small.yaml layout` | Another hall |
+| `python -m pytest tests/test_environment.py tests/test_people.py` | All layouts, and people who never walk through racks |
+
 ## Files
 
 | File | Purpose |

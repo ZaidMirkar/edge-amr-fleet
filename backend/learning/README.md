@@ -21,6 +21,15 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 6.0
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_learning.py` | The learned policy cannot change safety. Takes a minute or two |
+| `python -m experiments.learn --help` | Training and testing. A complete training takes hours |
+
 ## Files
 
 | File | Purpose |

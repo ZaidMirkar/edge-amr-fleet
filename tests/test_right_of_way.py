@@ -92,6 +92,28 @@ def test_higher_score_wins_and_ties_go_to_the_first_id():
         assert [x.robot_id for x in (a, b) if x.holds("1,1")] == [winner]
 
 
+@pytest.mark.parametrize("inside, winner", [(None, "R2"), ("R1", "R1"), ("R2", "R2")])
+def test_a_cell_taken_twice_during_a_split_is_given_back_by_one(inside, winner):
+    """The robot in the cell keeps it. If neither is there, the stronger claim (R2) does."""
+    books = two_books()
+    for book, score in zip(books, (5, 9), strict=True):
+        book.update(0.0, ORIGIN, [], {}, [Want("1,1"), Want("2,1")], [], lambda r, w, s=score: s)
+        assert book.holds("1,1") and book.holds("2,1")  # nobody was heard, so nobody objected
+    places = {b.robot_id: Pose(1.5, 1.5, 0) if b.robot_id == inside else ORIGIN for b in books}
+    for step in range(1, 5):
+        a, b = books
+        views = (view(a, {"R2": (0, b.version)}, places["R1"]),
+                 view(b, {"R1": (0, a.version)}, places["R2"]))
+        for book, peer, score in ((a, views[1], 5), (b, views[0], 9)):
+            here = {"1,1"} if book.robot_id == inside else set()
+            wants = [Want("1,1"), Want("2,1")]
+            book.settle(wants, here, [peer], lambda p, r: r == "1,1" and p.x == 1.5)
+            book.update(step * 0.05, places[book.robot_id], [Cell(1, 1)] if here else [], {},
+                        wants, [peer], lambda r, w, s=score: s)
+    assert [b.robot_id for b in books if b.holds("1,1")] == [winner]
+    assert sum(b.holds("2,1") for b in books) <= 1
+
+
 def test_nothing_is_granted_before_the_peer_has_answered():
     a, b = two_books()
     silent = view(b, {})

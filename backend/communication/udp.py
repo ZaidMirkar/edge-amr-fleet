@@ -14,6 +14,8 @@ Address = tuple[str, int]
 
 def parse_address(text: str) -> Address:
     host, _, port = text.rpartition(":")
+    if not 0 <= int(port) <= 65535:
+        raise ValueError(f"{text}: a port is a number from 0 to 65535")
     return host, int(port)
 
 

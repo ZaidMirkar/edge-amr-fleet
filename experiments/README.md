@@ -1,7 +1,10 @@
 # Experiments
 
-[Install the project](../documentation/00-getting-started.md) first and run from the project folder. All results are from simulation. Raw data goes to `output/`;
+[Install the project](../documentation/00-getting-started.md) first. Then open a terminal in the project's main folder and activate the environment:
+`. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`. All results are from simulation. Raw data goes to `output/`;
 the tables and charts used in the documents are in [`documentation/results`](../documentation/results/tables.md).
+
+**Start with** `python -m experiments.layouts small`. It takes about half a minute.
 
 | Command | Question | Duration |
 |---|---|---|
@@ -19,5 +22,6 @@ the tables and charts used in the documents are in [`documentation/results`](../
 
 `trial.py` runs one trial, `parallel.py` spreads trials over the cores, `latex.py` and `latex_docs.py` write the LaTeX files.
 
-Seeds: 1 to 30 evaluation, 101 and up tuning, 201 and up learning, 301 to 306 selection, 401 to 420 test of the policy, 501 and up
-operator stress.
+Seeds of the comparisons: 1 to 30 evaluation, 101 and up tuning, 201 and up learning, 301 to 306 selection, 401 to 420 test of the policy, 501 and up
+operator stress. These groups do not overlap. The single measurements (localization, motion times, layouts) use their own small numbers; no
+setting was chosen with the evaluation's workloads.

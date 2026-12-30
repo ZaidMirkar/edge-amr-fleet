@@ -330,3 +330,13 @@ def test_only_simulation_side_code_imports_the_simulator():
             elif isinstance(node, ast.ImportFrom):
                 names = [node.module or ""] + [f"{node.module}.{a.name}" for a in node.names]
             assert not any(n.startswith("backend.simulation") for n in names), path
+
+
+def test_a_pallet_that_is_cleared_while_it_waits_is_never_dropped(world):
+    world.add_robot("R01", Cell(4, 7))
+    cells = {"cells": [Cell(4, 7)]}
+    faults = FaultSchedule([Fault(0.0, "block_cells", cells), Fault(0.1, "unblock_cells", cells)])
+    for _ in range(10):
+        faults.apply_due(world)
+        world.step()
+    assert not world.blocked_cells and not faults._pending

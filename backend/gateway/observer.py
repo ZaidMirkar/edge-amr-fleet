@@ -9,7 +9,9 @@ Two sources are kept apart on purpose:
 
 from __future__ import annotations
 
+import json
 import math
+import time
 from collections import deque
 from typing import Any
 
@@ -19,6 +21,7 @@ from backend.communication.peers import Link
 from backend.communication.radio import Radio
 from backend.core.config import Config
 from backend.core.types import Cell
+from backend.core.untrusted import number, whole
 from backend.environment.layout import WarehouseLayout
 from backend.task_allocation.source import NAME as SOURCE
 from backend.task_allocation.tasks import Status, TaskBook
@@ -42,7 +45,7 @@ class FleetView:
     def restart(self, run: int | None) -> None:
         """Forget everything, because a new run began."""
         self.run = run
-        self.radio = Radio(NAME, self.cfg.communication, 0)
+        self.radio = Radio(NAME, self.cfg.communication, time.time_ns() // 1_000_000)
         self.book = TaskBook()
         self.states: dict[str, dict[str, Any]] = {}
         self.intents: dict[str, tuple[int, list[tuple[int, int, float, float]]]] = {}
@@ -55,7 +58,8 @@ class FleetView:
         self.busy_time = self.robot_time = 0.0
         self.received = 0
         self.bytes = 0
-        self._count = 0
+        # Grows across restarts of this program: pages ask for numbers above the last they saw.
+        self._count = time.time_ns() // 1_000_000
         self._last_heat = self._last_history = 0.0
 
     # -- what the robots say -------------------------------------------------------------------
@@ -66,37 +70,56 @@ class FleetView:
         for packet in self.radio.receive(packets, now):
             try:
                 self._use(packet, now)
-            except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+            except (KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError):
                 self.radio.peers.stats.malformed += 1
         self.radio.peers.refresh(now)
 
     def _use(self, packet: Packet, now: float) -> None:
         body, robot = packet.body, packet.sender
         if packet.type is MsgType.STATE:
-            self.states[robot] = body
+            self._try(self.states, robot, body, now)
         elif packet.type is MsgType.INTENT:
-            slots = [(x, y, now + a / 10, now + b / 10) for x, y, a, b in body["r"]]
-            self.intents[robot] = (body["u"], slots)
+            slots = [(whole(x), whole(y), now + number(a) / 10, now + number(b) / 10)
+                     for x, y, a, b in body["r"]]
+            self.intents[robot] = (number(body["u"]), slots)
         elif packet.type is MsgType.TASKS:
             for row in body["t"]:
                 self.book.put_row(row, now)
         elif packet.type is MsgType.HAZARD:
             for x, y in body["b"]:
-                self.hazards[Cell(x, y)] = now
+                self.hazards[Cell(whole(x), whole(y))] = now
             for x, y in body["c"]:
                 self.hazards.pop(Cell(x, y), None)
         elif packet.type is MsgType.RULES:
             self.seen_rules[robot] = SiteRules.parse(body)
         elif packet.type is MsgType.REPORT:
             if "d" in body:
-                time, rule, text = body["d"]
+                at, rule, text = body["d"]
                 self._count += 1
                 self.decisions.append({
-                    "id": self._count, "time": time, "robot": robot, "rule": rule, "text": text,
-                    "level": ALERTS.get(rule, "info"),
+                    "id": self._count, "time": number(at), "robot": robot, "rule": str(rule),
+                    "text": str(text), "level": ALERTS.get(rule, "info"),
                 })
             else:
-                self.reports[robot] = body
+                if "n" in body and [number(v) for v in body["n"]] and len(body["n"]) != 5:
+                    raise ValueError("a report has five counters")
+                self._try(self.reports, robot, body, now)
+
+    def _try(self, table: dict[str, dict[str, Any]], robot: str, body: Any, now: float) -> None:
+        """Store a body only if a snapshot can be made with it. Otherwise one faulty robot could
+        stop the picture for the whole fleet."""
+        old = table.get(robot)
+        table[robot] = body
+        try:
+            if robot in self.states:
+                number(body.get("v", 0))
+                json.dumps(self._robot(robot, now, {}), allow_nan=False)
+        except Exception:
+            if old is None:
+                del table[robot]
+            else:
+                table[robot] = old
+            raise
 
     def link(self, robot: str) -> str:
         peer = self.radio.peers.peers.get(robot)

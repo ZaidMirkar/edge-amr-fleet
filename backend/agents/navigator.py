@@ -23,6 +23,7 @@ from backend.collision_avoidance.right_of_way import (
     PeerView,
     Want,
     cell_key,
+    key_cell,
     outranks,
 )
 from backend.communication.peers import Link
@@ -156,6 +157,10 @@ class Navigator:
         listening = now - self._started < self.cfg.coordination.boot_wait
         needs = [] if listening else self._needs(now, pose, v)
         self._note_yielding(now, bool(needs) or listening)
+        i = self.tracker.index
+        keep = {cell_key(c) for c in occupied}
+        keep |= {cell_key(c) for c in self.tracker.path[i + 1: self._committed(pose, v) + 1]}
+        self.book.settle([w for _, w in needs], keep, peers, self._touches)
         self.book.update(
             now, pose, occupied, self._aisles(occupied, pose), [w for _, w in needs], peers,
             self._score,
@@ -185,6 +190,12 @@ class Navigator:
         # The margin around a cell centre can graze cells we never drive into. Keep only cells
         # that we are really in or that lie on our path.
         return [c for c in cells if c == here or c in near]
+
+    def _touches(self, pose: Pose, resource: str) -> bool:
+        cell = key_cell(resource)
+        return cell is not None and disc_cell_clearance(
+            pose.x, pose.y, self.cfg.robot.radius, *cell, self.layout.cell_size
+        ) < RELEASE_CLEARANCE
 
     def _aisles(self, occupied: Sequence[Cell], pose: Pose) -> dict[str, int]:
         """Aisles our body is in, with the direction we appear to be driving."""

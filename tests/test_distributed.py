@@ -1,17 +1,22 @@
 """Tests with real processes and real sockets. They run in real time, so they are kept short."""
 
+import socket
 import time
 
+import msgpack
 import numpy as np
+import pytest
 
 from backend.communication.codec import MsgType
 from backend.communication.radio import Radio
 from backend.communication.udp import UdpTransport
-from backend.core.types import Odometry, Pose, PoseFix, RangeScan, SensorFrame
+from backend.core.config import DEFAULT_CONFIG
+from backend.core.types import Cell, Odometry, Pose, PoseFix, RangeScan, SensorFrame
 from backend.hal.remote import pack_frame, unpack_frame
 from backend.simulation.faults import Fault, FaultSchedule
 from backend.simulation.fleet import Fleet
-from backend.simulation.server import WorldServer
+from backend.simulation.server import Body, WorldServer
+from backend.simulation.session import RequestError, Session
 
 
 def test_frame_survives_the_wire():
@@ -94,3 +99,70 @@ def test_three_processes_talk_directly_and_notice_a_killed_one(cfg):
         server.close()
         ear.close()
     assert all(b.process.poll() is not None for b in server.bodies.values())
+
+
+def test_beams_that_hit_nothing_stay_so_on_the_wire():
+    scan = RangeScan(np.zeros(3), np.full(3, 4.1), 4.1)  # 4.1 becomes smaller in 4 bytes
+    frame = SensorFrame(0.0, Odometry(0, 0, 0, 0), 1.0, 0.0, scan=scan)
+    assert (unpack_frame(pack_frame(frame)).scan.ranges == 4.1).all()
+
+
+@pytest.mark.parametrize("message", [
+    ["R01", float("nan"), 0, None, None, False], ["R01", 0, 0, "dance", None, False],
+    ["R01", 0, 0, "pick", [1], False], 5,
+])
+def test_impossible_commands_do_not_stop_the_server(cfg, message):
+    server = WorldServer(cfg)
+    try:
+        server.world.add_robot("R01", Cell(4, 7))
+        server.bodies["R01"] = Body()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            sender.sendto(msgpack.packb(message), ("127.0.0.1", server.port))
+            time.sleep(0.05)
+        server._receive()
+        assert server.bodies["R01"].address is None
+    finally:
+        server.close()
+
+
+@pytest.fixture
+def session(monkeypatch):
+    monkeypatch.setattr(WorldServer, "_spawn", lambda self, robot_id: None)
+    monkeypatch.setattr(WorldServer, "wait_until_connected", lambda self: None)
+    service = Session(port=0, robots=1, tasks=0, paused=True)
+    yield service
+    service.close()
+
+
+@pytest.mark.parametrize("command,values", [
+    ("block", {"cells": [[float("inf"), 0]]}), ("reset", {"seed": float("inf")}),
+    ("reset", {"robots": 2.5}), ("add_tasks", {"count": -5}), ("add_tasks", {"count": 5000}),
+    ("network", {"action": "add_dead_zone", "name": "Z", "x0": "a", "y0": "a", "x1": "b",
+                 "y1": "b"}),
+])
+def test_bad_requests_are_refused_and_change_nothing(session, command, values):
+    before = session.server
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+        client.settimeout(2)
+        client.sendto(msgpack.packb([1, command, values]), session.address)
+        time.sleep(0.05)
+        session._serve()
+        kind, answer = msgpack.unpackb(client.recv(65535))
+    assert kind == "reply" and answer[1] is False
+    assert session.server is before and len(before.world.robots) == 1
+
+
+def test_more_robots_than_parking_bays_are_refused(session):
+    session.config_path = DEFAULT_CONFIG.parent / "layouts" / "small.yaml"
+    with pytest.raises(RequestError, match="10 robots"):
+        session._reset(robots=20)
+
+
+def test_a_robot_repaired_during_a_pause_is_started_again(session, monkeypatch):
+    started = []
+    monkeypatch.setattr(WorldServer, "_spawn", lambda self, robot_id: started.append(robot_id))
+    session._fail("R01")
+    session.step()
+    session._recover("R01")
+    session.step()
+    assert started == ["R01"]

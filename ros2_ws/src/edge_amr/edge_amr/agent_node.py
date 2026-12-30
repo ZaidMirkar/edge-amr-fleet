@@ -14,6 +14,7 @@ Robots still talk to each other over the project's own UDP protocol. ROS topics 
 from __future__ import annotations
 
 import json
+import signal
 from pathlib import Path
 
 import rclpy
@@ -21,6 +22,7 @@ from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from nav_msgs.msg import Odometry as OdometryMsg
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import BatteryState, LaserScan
 from std_msgs.msg import Bool, String
 
@@ -47,7 +49,7 @@ class RosDriver:
         self._battery: float | None = None
         self._load: str | None = None
         self._docked = False
-        self._last_odometry = 0.0
+        self._last_odometry = self._last_scan = -1.0  # clock times; -1.0 = never
         self._begin = self._clock()
         sensor = qos_profile_sensor_data
         node.create_subscription(OdometryMsg, "odom", self._on_odometry, sensor)
@@ -69,7 +71,7 @@ class RosDriver:
         self._odometry, self._last_odometry = step, self._clock()
 
     def _on_scan(self, message: LaserScan) -> None:
-        self._scan = range_scan(message, self.beams)
+        self._scan, self._last_scan = range_scan(message, self.beams), self._clock()
 
     def _on_battery(self, message: BatteryState) -> None:
         if 0.0 <= message.percentage <= 1.0:  # NaN if the driver does not know it
@@ -79,12 +81,18 @@ class RosDriver:
         self._fix = pose_fix(message)
         if self.start is None:
             self.start = self._fix.pose
+            self._moved = [0.0, 0.0]  # what happened before is already part of this pose
 
     def _on_load(self, message: String) -> None:
         self._load = message.data or None
 
     def _on_docked(self, message: Bool) -> None:
         self._docked = message.data
+
+    @property
+    def blind(self) -> bool:
+        """Wheel sensors or lidar are silent. Without the lidar the safety shield sees nothing."""
+        return self._clock() - min(self._last_odometry, self._last_scan) > self.silence
 
     # -- used by AgentNode ---------------------------------------------------------------------
 
@@ -93,11 +101,9 @@ class RosDriver:
 
     def read(self) -> SensorFrame | None:
         """Everything since the last call, or None while an essential sensor is silent. The agent
-        then gives no command, and ``agent`` below stops the wheels."""
+        then gives no command, and ``FleetAgent.tick`` stops the wheels."""
         now = self._clock()
-        if self._odometry is None or self.start is None or self._battery is None:
-            return None
-        if now - self._last_odometry > self.silence:
+        if self._odometry is None or self.start is None or self._battery is None or self.blind:
             return None
         odometry = Odometry(self._moved[0], self._moved[1], self._odometry.v, self._odometry.w)
         frame = SensorFrame(
@@ -135,15 +141,17 @@ class FleetAgent(Node):
         self.create_timer(1.0 / cfg.simulation.control_hz, self.tick)
 
     def tick(self) -> None:
-        before = self.driver.start is not None and self.driver._odometry is not None
-        if before and self.get_clock().now().nanoseconds * 1e-9 - self.driver._last_odometry > 0.5:
-            self.driver.emergency_stop()  # blind: do not keep the last command
+        if self.agent.agent is not None and self.driver.blind:
+            self.driver.emergency_stop()  # do not keep the last command
             return
         self.agent.spin_once()
 
 
 def main() -> None:
-    rclpy.init()
+    # The handlers of rclpy close all publishers on Ctrl+C, so the stop below could not be sent.
+    # Without them Python raises KeyboardInterrupt, here also when the program is asked to end.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     node = FleetAgent()
     try:
         rclpy.spin(node)

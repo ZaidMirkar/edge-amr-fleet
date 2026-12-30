@@ -21,6 +21,16 @@ True
 1.0
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_right_of_way.py` | Claims, prediction and ORCA as separate parts |
+| `python -m pytest tests/test_coordination.py -k head_on` | Two whole robots meet in one aisle |
+| `python -m experiments.orca_study` | Why ORCA is not used in narrow aisles |
+
 ## Files
 
 | File | Purpose |

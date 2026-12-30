@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import type { PointerEvent } from "react";
 import { standing } from "../api";
 import type { Layout, Robot, Snapshot } from "../api";
 import { ROLE_LABELS, clock, markOf, roleOf, stateLabel } from "../look";
@@ -58,7 +58,7 @@ export default function WarehouseMap({ layout, snap, selected, onSelect, tools, 
     }
   });
 
-  const cellAt = (e: MouseEvent): { cell: [number, number]; x: number; y: number } => {
+  const cellAt = (e: PointerEvent): { cell: [number, number]; x: number; y: number } => {
     const area = canvas.current!.getBoundingClientRect();
     const x = (e.clientX - area.left) / scale;
     const y = layout.height - (e.clientY - area.top) / scale;
@@ -68,12 +68,12 @@ export default function WarehouseMap({ layout, snap, selected, onSelect, tools, 
   const robotAt = (x: number, y: number) =>
     snap.robots.find((r) => Math.hypot(standing(r)[0] - x, standing(r)[1] - y) < 0.7);
 
-  const down = (e: MouseEvent) => {
+  const down = (e: PointerEvent) => {
     const { cell, x, y } = cellAt(e);
     if (tool === "select") onSelect(robotAt(x, y)?.id ?? null);
     else tools.press(cell);
   };
-  const move = (e: MouseEvent) => {
+  const move = (e: PointerEvent) => {
     const { cell, x, y } = cellAt(e);
     tools.move(cell);
     const robot = robotAt(x, y);
@@ -85,11 +85,12 @@ export default function WarehouseMap({ layout, snap, selected, onSelect, tools, 
       flex-col">
       <div className="flex-1 min-h-0 overflow-hidden grid place-items-center">
       <div className="relative">
-        <canvas ref={canvas} role="img" style={{ width, height, display: "block" }}
+        <canvas ref={canvas} role="img" style={{ width, height, display: "block",
+            touchAction: tool === "select" ? "auto" : "none" }}
           aria-label="Warehouse map. The fleet panel lists the same robots as text."
-          className={tool === "select" ? "" : "cursor-crosshair"} onMouseDown={down}
-          onMouseMove={move} onMouseUp={(e) => tools.release(cellAt(e).cell)}
-          onMouseLeave={() => { setTip(null); tools.cancel(); }} />
+          className={tool === "select" ? "" : "cursor-crosshair"} onPointerDown={down}
+          onPointerMove={move} onPointerUp={(e) => tools.release(cellAt(e).cell)}
+          onPointerLeave={() => { setTip(null); tools.cancel(); }} />
         {tip && !from && (
           <div className="panel solid absolute px-2 py-1 pointer-events-none shadow-md
             whitespace-nowrap"

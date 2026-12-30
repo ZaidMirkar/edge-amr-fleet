@@ -1,0 +1,95 @@
+# The explainer video: what is said, and what the screen shows meanwhile. Read by voice.py.
+# "[[slnc 400]]" is a pause of 400 ms for the computer voice. Leave it out when a person reads.
+# `written` turns words that are spelled for the voice into the ones for people.
+title: The Night Shift
+written:
+  "R 0 3": R03
+  "D star Lite": D* Lite
+  "sip,": SIPP,
+scenes:
+  - name: Two in the morning
+    seconds: 14
+    screen: Title, then the 3D hall with six robots at work.
+    say: >-
+      It is two in the morning. Orders are waiting, and the warehouse is almost empty.
+      Six robots share these narrow aisles. [[slnc 300]] And nobody is directing the traffic.
+  - name: The usual way
+    seconds: 13
+    screen: The hall from above, with the planned routes.
+    say: >-
+      Usually, one central computer tells every robot where to go. If it fails, everything stops.
+      [[slnc 200]] So here, every robot thinks for itself. Let's see how.
+  - name: Where am I?
+    seconds: 20
+    screen: Riding along with R03.
+    algorithm: Extended Kalman filter
+    does: Combines wheels, floor markers and laser scanner into one position
+    file: backend/agents/localization.py
+    say: >-
+      Meet R 0 3. First question: where am I? Its wheels slip a little, so counting their turns is not enough.
+      An extended Kalman filter corrects the position with floor markers and a laser scanner,
+      and it always knows how sure it is. This runs inside every robot, all the time.
+  - name: Who takes the job?
+    seconds: 20
+    screen: The fleet list and the reasons in the decision log.
+    algorithm: Decentralized auction
+    does: Every robot bids its delivery time; the lowest bid takes the job
+    file: backend/task_allocation/auction.py
+    say: >-
+      Second question: who takes the job? The robots hold an auction. Each one estimates when it could deliver,
+      and sends that bid to the others. The lowest bid takes the job. [[slnc 200]] There is no auctioneer.
+      Every robot keeps its own copy of the job list, and compares it with the others.
+  - name: Which way?
+    seconds: 25
+    screen: Two cells of an aisle are blocked by hand. The robots plan new routes.
+    algorithm: D* Lite and SIPP
+    does: D* Lite repairs distances when a cell is blocked; SIPP plans the route in space and time
+    file: backend/planning/dstar_lite.py, sipp.py
+    say: >-
+      Third: which way? Two algorithms work together. When a pallet blocks an aisle, D star Lite repairs
+      the distance map, instead of starting again from zero. Then sip, safe interval path planning, searches in space and time.
+      It knows the plans of the other robots, too.
+      So it can decide: do I wait two seconds here, or drive around?
+  - name: After you
+    seconds: 23
+    screen: The 2D map with conflict zones, then the decision log.
+    algorithm: Right-of-way claims, after Ricart and Agrawala
+    does: A robot enters a cell only after every robot nearby has answered
+    file: backend/collision_avoidance/right_of_way.py
+    say: >-
+      But plans can clash. So before a robot enters a cell, it must claim it by radio, and wait until every robot nearby has answered.
+      The idea goes back to Ricart and Agrawala, in 1981. The robot that would lose more time goes first, and the other waits.
+      And in the log, you can read why.
+  - name: The last word
+    seconds: 19
+    screen: A person walks through the hall. Robots slow down.
+    algorithm: Wait-for graph and safety shield
+    does: The graph finds robots waiting in a circle; the shield brakes in time
+    file: backend/deadlock_detection/, collision_avoidance/shield.py
+    say: >-
+      If robots wait for each other in a circle, a wait-for graph finds it, and one of them backs away.
+      And when somebody walks by, the safety shield has the last word. Twenty times a second it asks:
+      can I still stop in time? It can only slow the robot down.
+  - name: R03 goes silent
+    seconds: 16
+    screen: R03 breaks down, and is repaired later.
+    algorithm: Heartbeats and shared job records
+    does: Three seconds of silence count as lost; waiting jobs are offered again
+    file: backend/communication/peers.py, task_allocation/tasks.py
+    say: >-
+      Then R 0 3 breaks down. After three seconds of silence, the others know.
+      A job it had not collected yet goes back into the auction. The others keep working. [[slnc 200]] No server had to step in.
+      And once it is repaired, R 0 3 simply joins in again.
+  - name: Does it work?
+    seconds: 16
+    screen: Chart of the evaluation, with the goal of 20 percent.
+    say: >-
+      Does it work? In hundreds of simulated robot hours, no robot touched another robot or a rack.
+      The fleet finished five to nine percent sooner than robots that simply stop and wait.
+      Our goal was twenty percent, so there is more to do.
+  - name: Morning
+    seconds: 14
+    screen: The hall from far away, then the closing title.
+    say: >-
+      This is a simulation, not yet a real warehouse. But the robot programs are real, and they talk over a real network.
+      [[slnc 200]] No central brain. Just robots that talk to each other.

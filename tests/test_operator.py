@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import socket
 import time
 from types import SimpleNamespace
 
@@ -10,7 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.agents.site_rules import SiteRules
-from backend.core.config import DEFAULT_CONFIG
+from backend.communication.codec import MsgType
+from backend.communication.radio import Radio
+from backend.core.config import DEFAULT_CONFIG, load_config
 from backend.core.types import Cell, OperatingState
 from backend.environment.layout import StationKind
 from backend.gateway.app import Gateway, create_app, same_origin
@@ -243,3 +246,165 @@ def test_nothing_appears_inside_the_braking_distance(cfg):
             break
     assert refused > 3 and accepted > 3
     assert not [e for e in world.events if "collision" in e.kind]
+
+
+STATE = {"p": (2.5, 1.5, 0.0), "v": 0.0, "b": 0.9, "s": "IDLE", "w": (), "pk": True, "r": 0.0,
+         "c": ()}
+
+
+class FakeRobot:
+    """A robot's network side only: it sends what the test wants, however wrong."""
+
+    def __init__(self, host="127.0.0.1"):
+        self.radio = Radio("R01", load_config(DEFAULT_CONFIG).communication, 1)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.settimeout(5.0)
+        self.address = (host, self.sock.getsockname()[1])
+
+    def gateway(self):
+        return Gateway(DEFAULT_CONFIG, ("127.0.0.1", 9), {"R01": self.address})
+
+    def say(self, gateway, kind, body):
+        self.radio.send(kind, body, time.monotonic())
+        for data in self.radio.drain():
+            self.sock.sendto(data, ("127.0.0.1", gateway.transport.address[1]))
+
+    def hears_rules(self, accept, seconds=5.0):
+        """Wait for rules that a real robot would accept, and that ``accept`` agrees with."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            for packet in self.radio.receive([self.sock.recv(2048)], time.monotonic()):
+                if accept(SiteRules.parse(packet.body)):
+                    return
+        raise AssertionError("the rules did not arrive")
+
+
+@pytest.fixture
+def robot():
+    fake = FakeRobot()
+    yield fake
+    fake.sock.close()
+
+
+def test_stop_works_after_the_dashboard_server_was_restarted(robot):
+    """Robots ignore old packet numbers, so a new server must be recognizable as new."""
+    with TestClient(create_app(robot.gateway())) as client:
+        client.post("/api/command/zone", json={"name": "a", "cells": [[4, 5]]})
+        robot.hears_rules(lambda r: bool(r.zones))
+        robot.hears_rules(lambda r: bool(r.zones))
+    with TestClient(create_app(robot.gateway())) as client:
+        assert client.post("/api/command/estop", json={"on": True}).status_code == 200
+        robot.hears_rules(lambda r: r.stop, seconds=2.0)
+
+
+def test_restarted_dashboard_server_learns_the_rules_in_force(robot):
+    """Otherwise the page says "no stop" while every robot stands still because of one."""
+    gateway = robot.gateway()
+    with TestClient(create_app(gateway)) as client:
+        robot.say(gateway, MsgType.STATE, STATE)
+        rules = SiteRules(time.time_ns() // 1_000_000, True, (("a", frozenset({Cell(4, 5)})),))
+        robot.say(gateway, MsgType.RULES, rules.body())
+        snap = wait_for(client, lambda s: s["rules"]["stop"], 3.0)
+        assert snap["rules"]["zones"] == {"a": [[4, 5]]} and snap["rules"]["obeyed_by"] == ["R01"]
+        client.post("/api/command/estop", json={"on": False})
+        assert gateway.rules.version > rules.version and gateway.rules.zones == rules.zones
+
+
+@pytest.mark.parametrize("data", [
+    b"", b"\xc1", b"\x07",
+    msgpack.packb(["truth", {}]),
+    msgpack.packb(["truth", {"setup": None}]),
+    msgpack.packb(["truth", {"setup": {"id": 1}, "robots": {"R01": [1.0]}, "time": 1.0}]),
+    msgpack.packb(["reply", []]),
+    msgpack.packb(["reply", [[1], True, ""]]),
+])
+def test_garbage_on_the_control_connection_is_ignored(data):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as warehouse:
+        warehouse.bind(("127.0.0.1", 0))
+        warehouse.settimeout(5.0)
+        with TestClient(create_app(Gateway(DEFAULT_CONFIG, warehouse.getsockname()))) as client:
+            _, sender = warehouse.recvfrom(1000)
+            warehouse.sendto(data, sender)
+            time.sleep(0.2)
+            assert wait_for(client, lambda s: True, 3.0)["online"] is False
+
+
+def test_wrong_operator_requests_are_refused_and_change_nothing(robot):
+    gateway = robot.gateway()
+    with TestClient(create_app(gateway)) as client:
+        def post(command, text):
+            return client.post(f"/api/command/{command}", content=text)
+
+        assert post("estop", '{"on": true}').status_code == 200
+        before = gateway.rules
+        for text in ('{"on": null}', '{"on": 0}', '{"on": "false"}', "[]", "nonsense", ""):
+            assert post("estop", text).status_code == 400, text
+        assert post("zone", '{"cells": [[4, 5]]}').status_code == 400
+        assert gateway.rules == before
+
+
+def test_too_many_zones_for_one_packet_are_refused(robot):
+    """Rules must fit into one packet. If not, the stop button would be dead from then on."""
+    with TestClient(create_app(robot.gateway())) as client:
+        codes = [client.post("/api/command/zone", json={
+            "name": f"{i:02d}" + "\u4ed3" * 28, "cells": [[4, 5]]}).status_code for i in range(20)]
+        assert codes[0] == 200 and codes[-1] == 400
+        assert client.post("/api/command/estop", json={"on": True}).status_code == 200
+        robot.hears_rules(lambda r: r.stop)
+
+
+def test_a_browser_that_sends_bytes_does_no_harm():
+    gateway = Gateway(DEFAULT_CONFIG, ("127.0.0.1", 9))
+    with TestClient(create_app(gateway)) as client:
+        with client.websocket_connect("/ws") as browser:
+            browser.receive_json()
+            browser.send_bytes(b"\x00")
+            browser.receive_json()
+        time.sleep(0.2)
+        assert not gateway.browsers
+
+
+def test_a_browser_that_stopped_reading_is_disconnected():
+    """It would show an old picture as live. After the close it connects again by itself."""
+    class Stuck:
+        closed = False
+
+        async def send_text(self, _):
+            await asyncio.sleep(60)
+
+        async def close(self, code=1000):
+            self.closed = True
+
+    async def push():
+        gateway, browser = Gateway(DEFAULT_CONFIG, ("127.0.0.1", 9)), Stuck()
+        gateway.browsers.add(browser)
+        await gateway._push(0.0)
+        await asyncio.sleep(0.05)
+        gateway.close()
+        return browser.closed and not gateway.browsers
+    assert asyncio.run(push())
+
+
+def test_robots_may_be_given_by_name():
+    fake = FakeRobot("localhost")
+    gateway = fake.gateway()
+    with TestClient(create_app(gateway)) as client:
+        fake.say(gateway, MsgType.STATE, STATE)
+        assert wait_for(client, lambda s: s["robots"], 3.0)["robots"][0]["id"] == "R01"
+    fake.sock.close()
+
+
+def test_decision_numbers_keep_growing_after_a_restart(robot):
+    """The page asks for numbers above the last one it has seen."""
+    seen = []
+    for _ in range(2):
+        gateway = robot.gateway()
+        with TestClient(create_app(gateway)) as client:
+            for i in range(3):
+                robot.say(gateway, MsgType.REPORT, {"d": (1.0, "stopped", f"sentence {i}")})
+            end = time.monotonic() + 3
+            while len(client.get("/api/log").json()) < 3 and time.monotonic() < end:
+                time.sleep(0.05)
+            seen += [d["id"] for d in client.get("/api/log").json()]
+    assert len(seen) == 6 and seen == sorted(set(seen))

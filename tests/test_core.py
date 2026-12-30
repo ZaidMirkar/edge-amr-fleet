@@ -108,3 +108,19 @@ def test_raycast_discs():
     assert raycast_discs(origin, east, discs, radii)[0] == pytest.approx(4.5)
     assert raycast_discs(origin, east, np.empty((0, 2)), np.empty(0))[0] == np.inf
     assert raycast_discs(origin, east, np.array([[0.1, 0.0]]), np.array([0.5]))[0] == 0.0
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, 10**400])
+def test_numbers_that_are_no_numbers_are_rejected(value):
+    with pytest.raises(ConfigError):
+        load_config(overrides={"robot": {"mass": value}})
+
+
+def test_repeated_section_and_wrong_encoding_are_rejected(tmp_path):
+    path = tmp_path / "c.yaml"
+    path.write_text("seed: 1\nseed: 2\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="twice"):
+        load_config(path)
+    path.write_text("seed: 1\n", encoding="utf-16")
+    with pytest.raises(ConfigError, match="cannot read"):
+        load_config(path)

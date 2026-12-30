@@ -4,6 +4,15 @@
 
 HAL means hardware abstraction layer. The robot program knows only four actions: wait, read sensors, write a command, emergency stop. Whoever implements them, a simulator or a real machine, can be driven by the same program.
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_agent.py -k hardware` | The template refuses to pretend that it is a robot |
+| `python -m pytest tests/test_distributed.py -k wire` | Sensor data survives the way between two programs |
+
 ## Files
 
 | File | Purpose |

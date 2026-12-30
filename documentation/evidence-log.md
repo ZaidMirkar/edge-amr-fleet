@@ -102,6 +102,9 @@ All on tuning seeds from 101, never on evaluation seeds. 6 jobs per robot. "Tota
 |---|---|---|
 | E12.1 | 140 tests of the robot software pass with NumPy 1.26.4, PyYAML 6.0.1 and msgpack 1.0.3 | Separate environment with these versions |
 | E12.2 | The ROS 2 node's own code runs against stand-in ROS modules and stops the wheels when odometry falls silent. Real ROS 2 was not available | `pytest tests/test_ros_convert.py` |
+| E12.R1 | Code review by area after the evaluation had started. About 40 faults found and fixed, most of them in the handling of wrong messages, restarts, start-up and the dashboard. Each serious one has a test | `git log`, `./check.sh` |
+| E12.R2 | **Found by the evaluation itself:** after a 60 s radio split, two robots could both hold a cell and neither gave it back. Proposed method, 10 robots, first 8 partition seeds: 4 affected (seeds 2, 4, 7, 8), for 481, 21658, 109 and 43 control steps. No contact, but seed 4 never finished. With `ClaimBook.settle` the same four trials have 0, 2, 1 and 0 steps, and seed 4 finishes after 452 s | `trials.csv` (code before the fix); `pytest tests/test_right_of_way.py -k split` |
+| E12.R3 | The fixes do not change a trial without radio split: proposed 10 robots seed 1 and central 5 robots seed 3 repeat exactly | Repeat the trial and compare with `trials.csv` |
 
 ## Decisions
 
@@ -139,3 +142,4 @@ All on tuning seeds from 101, never on evaluation seeds. 6 jobs per robot. "Tota
 | D11.5 | The fix of E11.6 was added during the evaluation, which runs a frozen copy of the code | No evaluation scenario restarts a robot, and E11.7 shows no difference |
 | D9.4 | 3D view with three.js; all surfaces drawn by code | Works without internet, no image licences |
 | D12.1 | NumPy requirement lowered from 2.0 to 1.26 | So that ROS 2 and this project can share the system's NumPy |
+| D12.R1 | A cell held twice is given back by the robot that is not in it; if neither is, by the weaker claim | Both robots see the same claims, so exactly one gives way. Never applied to a cell inside the braking distance (D7.4) |

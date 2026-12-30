@@ -204,9 +204,14 @@ def by_fleet(rows: Rows) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    shutil.copy(SOURCE, OUT / "trials.csv")
-    shutil.copy(SOURCE.with_name("code.sha256"), OUT / "code.sha256")
-    rows = load(SOURCE)
+    if SOURCE.exists():  # otherwise, as in a new copy of the project, use the published trials
+        shutil.copy(SOURCE, OUT / "trials.csv")
+        if (code := SOURCE.with_name("code.sha256")).exists():
+            shutil.copy(code, OUT / "code.sha256")
+        else:  # the old fingerprint does not belong to these trials
+            (OUT / "code.sha256").unlink(missing_ok=True)
+    # Read the copy: a running evaluation may add trials to the source at any moment.
+    rows = load(OUT / "trials.csv")
     lines = summary(rows)
     write(OUT / "summary.csv", lines)
 

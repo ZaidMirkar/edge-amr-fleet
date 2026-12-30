@@ -9,14 +9,14 @@ export interface Tile {
 export function tilesOf(snap: Snapshot): Record<string, Tile> {
   const m = snap.metrics;
   const kbps = snap.time > 1 ? (8 * snap.network.bytes) / snap.time / 1000 : 0;
-  const truth = (n: number) => (snap.simulated ? String(n) : "–");
+  const truth = (text: number | string) => (snap.simulated ? String(text) : "–");
   return {
     delivered: { label: "Jobs delivered", short: "Delivered",
-      value: `${m.completed} / ${m.announced}` },
+      value: truth(`${m.completed} / ${m.announced}`) },
     time: { label: "Average job time", short: "Job time", hint: "From announcement to delivery",
       value: m.completed ? `${m.mean_s.toFixed(0)} s` : "–" },
-    distance: { label: "Distance", value: `${m.distance_m.toFixed(0)} m` },
-    energy: { label: "Energy", value: `${m.energy_wh.toFixed(0)} Wh` },
+    distance: { label: "Distance", value: truth(`${m.distance_m.toFixed(0)} m`) },
+    energy: { label: "Energy", value: truth(`${m.energy_wh.toFixed(0)} Wh`) },
     utilization: { label: "Utilization", value: `${Math.round(100 * m.utilization)}%`,
       hint: "Share of robot time spent on jobs" },
     reroutes: { label: "Reroutes", value: String(m.reroutes) },

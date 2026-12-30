@@ -19,16 +19,17 @@ from backend.agents.tracking import PathTracker
 from backend.collision_avoidance.prediction import Prediction, predict
 from backend.collision_avoidance.right_of_way import PeerView, outranks
 from backend.collision_avoidance.shield import SafetyShield
-from backend.communication.codec import MsgType, Packet
+from backend.communication.codec import MsgType, Packet, PacketError
 from backend.communication.peers import Link
 from backend.communication.radio import Radio
 from backend.core.config import Config
 from backend.core.types import ActuatorCommand, Cell, OperatingState, Pose, SensorFrame
 from backend.core.types import VelocityCommand as Velocity
+from backend.core.untrusted import number, whole
 from backend.environment.layout import WarehouseLayout
 
 log = logging.getLogger(__name__)
-BAD_BODY = (KeyError, IndexError, TypeError, ValueError)
+BAD_BODY = (AttributeError, KeyError, IndexError, TypeError, ValueError, OverflowError)
 PREDICT_RANGE = 12.0   # metres; robots further apart cannot meet within the horizon
 RISK_ALERT = 0.3
 
@@ -184,9 +185,10 @@ class RobotAgent:
                 )
             elif packet.type is MsgType.INTENT:
                 slots = [
-                    (Cell(x, y), now + a / 10, now + b / 10) for x, y, a, b in packet.body["r"]
+                    (Cell(whole(x), whole(y)), now + number(a) / 10, now + number(b) / 10)
+                    for x, y, a, b in packet.body["r"]
                 ]
-                self.nav.intents[packet.sender] = PeerIntent(packet.body["u"], slots, now)
+                self.nav.intents[packet.sender] = PeerIntent(number(packet.body["u"]), slots, now)
             elif packet.type is MsgType.TASKS:
                 self.mission.receive(packet.sender, packet.body, now)
             elif packet.type is MsgType.PLAN:
@@ -334,6 +336,13 @@ class RobotAgent:
         return {"g": None if goal is None else tuple(goal), "u": self.nav.urgency,
                 "an": self.nav.anchor_message(now), "f": self.mission.free_at()}
 
+    def _pass_on(self, kind: MsgType, body: dict[str, Any], now: float) -> None:
+        """Send records that partly come from others, who may have made them too large."""
+        try:
+            self.radio.send(kind, body, now)
+        except PacketError as exc:
+            log.warning("%s: %s not sent: %s", self.id, kind.name, exc)
+
     def _publish(self, frame: SensorFrame) -> None:
         now, cfg = frame.time, self.cfg.communication
         versions = {v.id: v.version for v in self.views.values() if v.link is not Link.LOST}
@@ -366,9 +375,10 @@ class RobotAgent:
             ]
             self.radio.send(MsgType.INTENT, {"u": self.nav.urgency, "r": slots}, now)
         if self.radio.due(MsgType.TASKS, cfg.tasks_hz, now, force=self.mission.changed):
-            self.radio.send(MsgType.TASKS, self.mission.body(now), now)
+            self._pass_on(MsgType.TASKS, self.mission.body(now), now)
+            self.mission.changed = False  # an emergency stop keeps the mission from doing this
         if self.rules.version and self.radio.due(MsgType.RULES, 1.0, now):
-            self.radio.send(MsgType.RULES, self.rules.body(), now)
+            self._pass_on(MsgType.RULES, self.rules.body(), now)
         self._cleared = {c: t for c, t in self._cleared.items() if now - t < 5.0}
         if (self.perception.blocked or self._cleared) and self.radio.due(MsgType.HAZARD, 1.0, now):
             self.radio.send(MsgType.HAZARD, {

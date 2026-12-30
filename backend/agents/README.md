@@ -21,6 +21,16 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 (1.0, True)
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_agent.py` | One robot: position, driving, obstacles, wrong messages |
+| `python -m backend.main distributed --robots 3 --seconds 10` | Three robot programs start. Their process numbers and UDP ports are printed |
+| `python -m backend.agents.node --help` | The options for running one robot program on its own computer |
+
 ## Files
 
 | File | Purpose |

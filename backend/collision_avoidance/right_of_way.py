@@ -12,6 +12,9 @@ i's claim, and at that moment j neither held the cell nor had a winning claim. I
 j needs an acknowledgement from i sent after j's claim, and that message shows that i holds the
 cell. Lost packets only delay this, because the next STATE repeats everything.
 
+The argument needs contact. While the network is split, two robots may take the same cell. After it
+has healed, ``settle`` makes one of them give the cell back.
+
 Resources are cells, which exclude everybody, and aisles, which allow several robots driving the
 same way. Cells provide the safety. Aisle claims only prevent head-on meetings.
 """
@@ -19,12 +22,13 @@ same way. Cells provide the safety. Aisle claims only prevent head-on meetings.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from backend.communication.peers import Link
 from backend.core.types import Cell, Pose
+from backend.core.untrusted import number, short, whole
 
 NORTHBOUND, SOUTHBOUND, EXCLUSIVE = 1, -1, 0
 INSIDE_BONUS = 1_000_000  # a robot already in an aisle outranks any robot waiting outside
@@ -62,10 +66,18 @@ class PeerView:
 
     @staticmethod
     def parse(peer_id: str, link: Link, age: float, boot: int, body: Mapping[str, Any]) -> PeerView:
+        """Raises an error if anything has the wrong type, because the values are used later on."""
+        claims = {}
+        for resource, mode, score, held in body["c"]:
+            key_cell(resource)
+            claims[resource] = (whole(mode), whole(score), bool(held))
+        x, y, theta = body["p"]
         return PeerView(
-            peer_id, link, age, Pose(*body["p"]), body["v"], boot, body["n"],
-            {c[0]: (c[1], c[2], c[3]) for c in body["c"]}, body["k"], tuple(body["w"]),
-            body["ws"], body["cy"], body["pk"], body["a"],
+            peer_id, link, age, Pose(number(x), number(y), number(theta)), number(body["v"]), boot,
+            whole(body["n"]), claims,
+            {str(k): (whole(b), whole(n)) for k, (b, n) in body["k"].items()},
+            tuple(short(w) for w in body["w"]),
+            number(body["ws"]), bool(body["cy"]), bool(body["pk"]), bool(body["a"]),
         )
 
     @property
@@ -171,6 +183,36 @@ class ClaimBook:
         if missing != self.blocked_resource:
             self.blocked_since = None if missing is None else now
         self.blocked_resource = missing
+
+    def settle(
+        self, wanted: Sequence[Want], keep: Container[str], peers: Sequence[PeerView],
+        touches: Callable[[Pose, str], bool],
+    ) -> None:
+        """Give back a cell that a peer holds as well, and the ones we wanted after it.
+
+        ``keep`` names the cells that we are in or can no longer stop before. The robot that is in
+        the cell keeps it. If neither is, the stronger claim does. Both robots see the same claims,
+        so exactly one of them gives way. Never happens between robots that stayed in contact.
+        """
+        found = False
+        for want in wanted:
+            claim = self.claims.get(want.resource)
+            if claim is None or want.resource in keep or want.mode != EXCLUSIVE:
+                continue
+            found = found or claim.held and any(
+                self._loses(claim, peer, touches) for peer in peers if peer.link is not Link.LOST)
+            if found:
+                del self.claims[want.resource]
+                self.changed = True
+
+    def _loses(
+        self, claim: Claim, peer: PeerView, touches: Callable[[Pose, str], bool]
+    ) -> bool:
+        theirs = peer.claims.get(claim.resource)
+        if theirs is None or not theirs[2]:
+            return False
+        return touches(peer.pose, claim.resource) or (theirs[1], _rank(peer.id)) > (
+            claim.score, _rank(self.robot_id))
 
     def _claim(self, want: Want, now: float, score: int) -> Claim:
         self.version += 1

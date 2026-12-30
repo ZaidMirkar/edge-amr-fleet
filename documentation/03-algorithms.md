@@ -459,6 +459,10 @@ The argument assumes that both robots are **in contact**. A robot that has been 
 block the hall for ever. In that case only the shield protects. This is a deliberate choice. During an interruption no system can be both
 always safe by messages and always able to go on (the CAP theorem).
 
+**After the split.** Two robots may then both hold a cell. As soon as they hear each other again, one gives it back (`ClaimBook.settle`):
+the robot that is in the cell, or can no longer stop before it, keeps it. If neither is, the stronger claim wins. This rule was missing at first,
+and the evaluation showed why it is needed: one fleet blocked itself after a split and never finished (E12.R2).
+
 **Tested** in 300 random protocol runs with up to 70% packet loss: never two holders (E11.2).
 
 ### 8.4 The score: what would giving way cost me?

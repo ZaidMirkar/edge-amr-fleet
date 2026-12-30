@@ -26,7 +26,9 @@ export default function App() {
   const decisions = useDecisions(run);
   const history = useHistory(run);
   const { send, notice } = useCommands();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [chosen, setSelected] = useState<string | null>(null);
+  // The robot may be gone after a new run.
+  const selected = snap?.robots.some((r) => r.id === chosen) ? chosen : null;
   const tools = useTools(layout, snap, send);
   const [webgl] = useState(hasWebGL);
   const [broken, setBroken] = useState(false);
@@ -53,10 +55,9 @@ export default function App() {
   const fallBack = useCallback(() => { setBroken(true); setModeState("map"); }, []);
 
   const first = snap?.robots[0]?.id;
-  const present = snap?.robots.some((r) => r.id === selected);
   useEffect(() => {
-    if (mode === "follow" && !present && first) setSelected(first);
-  }, [mode, present, first]);
+    if (mode === "follow" && !selected && first) setSelected(first);
+  }, [mode, selected, first]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setTool("select"); };
     document.addEventListener("keydown", key);

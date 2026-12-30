@@ -45,7 +45,8 @@ You need Python 3.12 or newer and, for the dashboard, Node.js 20.19+ or 22.12+.
 | Run all tests, style and type checks | `./check.sh` | `check.bat` |
 
 New computer or a problem? [Getting started](documentation/00-getting-started.md) explains every step.
-Developed and tested on macOS. The [checks on GitHub](https://github.com/ZaidMirkar/edge-amr-fleet/actions) are the first runs on Windows and Linux.
+The setup and all tests also run on
+Windows, macOS and Linux [on GitHub](https://github.com/ZaidMirkar/edge-amr-fleet/actions) after each change.
 
 ## The dashboard
 

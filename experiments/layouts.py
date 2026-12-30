@@ -60,6 +60,8 @@ def drive(path: Path) -> dict[str, object]:
 
 if __name__ == "__main__":
     wanted = set(sys.argv[1:])
+    if unknown := wanted - {p.stem for p in files()}:
+        raise SystemExit(f"No such layout: {', '.join(sorted(unknown))}")
     rows = pmap(drive, [p for p in files() if not wanted or p.stem in wanted], 3)
     if not wanted:
         with RESULT.open("w", newline="", encoding="utf-8") as handle:

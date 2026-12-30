@@ -25,12 +25,16 @@ def last_duration(name: str) -> float:
         return float("inf")
 
 
+NOTHING_SELECTED = 5  # pytest's exit code if a file has no test that matches the arguments
+
+
 def run(job: tuple[str, list[str]]) -> tuple[str, bool, str]:
     name, command = job
     env = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
     done = subprocess.run([sys.executable, "-m", *command], cwd=ROOT, env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    return name, done.returncode == 0, done.stdout.decode("utf-8", "replace").strip()
+    good = done.returncode == 0 or bool(sys.argv[1:]) and done.returncode == NOTHING_SELECTED
+    return name, good, done.stdout.decode("utf-8", "replace").strip()
 
 
 def main() -> int:

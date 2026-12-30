@@ -22,6 +22,16 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 bad authentication tag
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_communication.py` | Packets, loss, silent robots |
+| `python -m pytest tests/test_distributed.py` | Real programs talk over real sockets |
+| `python -m experiments.udp_latency` | How long a message takes on your computer |
+
 ## Files
 
 | File | Purpose |

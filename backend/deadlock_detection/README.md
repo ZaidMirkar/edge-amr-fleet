@@ -21,6 +21,14 @@ Start `python` in the project folder and paste the lines behind `>>>`.
 'R01'
 ```
 
+## How to run
+
+In a terminal in the project's **main folder** (`edge-amr-fleet`), with the environment active: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
+
+| Command | What you see |
+|---|---|
+| `python -m pytest tests/test_right_of_way.py -k "cycle or deadlock or victim"` | Finding circles and choosing who backs away |
+
 ## Files
 
 | File | Purpose |
