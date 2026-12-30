@@ -1,76 +1,152 @@
+<div align="center">
+
 # Edge AMR Fleet
 
-**Warehouse robots that coordinate directly with each other: no central server, no cloud.** Every robot plans its own route,
-negotiates right of way, bids for jobs and avoids collisions on its own computer. A dashboard shows what happens and why, but the
-fleet works without it.
+### Warehouse robots that coordinate directly with each other. No central server, no cloud.
 
-![The simulated warehouse in the dashboard](documentation/images/dashboard-3d-overview.png)
+[![check](https://github.com/ZaidMirkar/edge-amr-fleet/actions/workflows/check.yml/badge.svg)](https://github.com/ZaidMirkar/edge-amr-fleet/actions/workflows/check.yml)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
+![React and three.js](https://img.shields.io/badge/Dashboard-React_+_three.js-20232A?logo=react)
+![Windows, macOS, Linux](https://img.shields.io/badge/Runs_on-Windows_|_macOS_|_Linux-4c566a)
+![Status: simulation](https://img.shields.io/badge/Status-simulation-orange)
 
-> **This is a simulation project.** All results come from simulated robots. The parts for real hardware (ROS 2 adapter, Docker
-> files, deployment guide) are written but have not been run on hardware.
+**[Quick start](#quick-start)** · **[Dashboard](#the-dashboard)** · **[How it works](#how-it-works)** · **[Results](#results)** ·
+**[Paper](documentation/latex/paper.pdf)** · **[Full report](documentation/latex/report.pdf)**
 
-## What it does
+<img src="documentation/images/dashboard-3d-overview.png" alt="3D dashboard: six robots deliver goods in a warehouse with eleven aisles" width="100%">
 
-- **Peer-to-peer:** robots exchange positions, plans, claims and bids over UDP. There is no broker and no leader.
-- **Right of way by agreement:** a robot enters a cell only after every robot nearby has agreed, and an independent safety shield
-  keeps its speed low enough to stop in the space it can see.
-- **Jobs by auction**, battery and chargers, deadlock recovery, failed robots, lost radio contact.
-- **Reasons in plain words** for every decision.
-- **Fair comparison** with a stop-and-wait baseline and a central planner on identical seeds.
-- **[Nine warehouse layouts](configs/README.md)**, or your own in a few lines.
+</div>
 
-## Start
+## In short
 
-For Windows, macOS and Linux. Needs Python 3.12 or newer and, for the dashboard, Node.js 20.19+ or 22.12+. New computer or a problem?
-See [Getting started](documentation/00-getting-started.md).
+A warehouse needs many robots to share narrow aisles without crashing or blocking each other. Usually one central computer directs them,
+and everything stops if it fails. Here **every robot thinks for itself**: it plans its route, agrees on right of way with its neighbours,
+bids for jobs and avoids collisions, all on its own computer. The dashboard only watches. Close it and the robots carry on.
+
+| | |
+|---|---|
+| **0 contacts** | between robots or with racks, in 379 robot-hours of simulated evaluation |
+| **5 to 9% faster** | than stop-and-wait robots with 3 to 10 robots. The goal of 20% was not reached |
+| **1 program per robot** | that talk directly over UDP, without a broker or a leader |
+| **9 warehouses** | ready to try, and your own in a few lines |
+
+> [!NOTE]
+> **This is a simulation project.** All results come from simulated robots. The parts for real hardware (ROS 2 adapter, Docker files,
+> deployment guide) are written but have not been run on hardware.
+
+## Quick start
+
+You need Python 3.12 or newer and, for the dashboard, Node.js 20.19+ or 22.12+.
 
 | | macOS, Linux | Windows |
 |---|---|---|
-| Install, into this folder only | `./setup.sh` | `setup.bat` |
-| Start, then open <http://127.0.0.1:8000> | `./start.sh` | `start.bat` |
+| **1. Install**, into this folder only | `./setup.sh` | `setup.bat` |
+| **2. Start**, then open <http://127.0.0.1:8000> | `./start.sh` | `start.bat` |
 | Run all tests, style and type checks | `./check.sh` | `check.bat` |
-| Before the commands below, in each new terminal | `. .venv/bin/activate` | `.venv\Scripts\activate.bat` |
 
-Developed on macOS. Windows and Linux are supported in the code and in the [automatic checks](.github/workflows/check.yml), but the project
-has not been run on them yet.
+New computer or a problem? [Getting started](documentation/00-getting-started.md) explains every step.
+Developed and tested on macOS. The [checks on GitHub](https://github.com/ZaidMirkar/edge-amr-fleet/actions) are the first runs on Windows and Linux.
 
-One process per robot starts. Things to try: block an aisle, send a person through the hall, break down a robot, cut the radio,
-press the emergency stop, or start a new run with another method.
+## The dashboard
+
+<table>
+<tr>
+<td width="50%"><img src="documentation/images/dashboard-right-of-way.jpg" alt="R02 reaches its drop station while R04 waits behind it"><br>
+<b>Right of way.</b> R02 brings its load to the drop station. R04 waits behind it, marked with yellow dots.</td>
+<td width="50%"><img src="documentation/images/dashboard-3d-follow.png" alt="The camera follows one robot"><br>
+<b>Follow a robot.</b> See its route, speed, battery, position error and the computing time it needs.</td>
+</tr>
+<tr>
+<td><img src="documentation/images/dashboard-map.jpg" alt="2D map with blocked cells and planned routes"><br>
+<b>2D map.</b> Planned routes, open jobs and two aisles that were just blocked by hand (white crosses).</td>
+<td><img src="documentation/images/dashboard-analytics.jpg" alt="Charts of jobs, utilization, energy and reroutes"><br>
+<b>Analytics.</b> Jobs, robot use, energy and reroutes while the fleet is running.</td>
+</tr>
+</table>
+
+**Cause some trouble and watch the robots react:** block an aisle · send a person through the hall · break down a robot · switch off a radio ·
+restrict a zone · press the emergency stop · start again with another method.
+
+Every decision comes with its reason, made from the numbers the robot really used:
+
+> **R06 is waiting** because R04 has priority for cell (3, 1).
+> **R03 rerouted** because cell (13, 1) is blocked.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph A["Robot 1"]
+    direction TB
+    a1[Sense<br/>and locate] --> a2[Plan<br/>a route] --> a3[Agree on<br/>right of way] --> a4[Safety<br/>shield] --> a5[Drive]
+  end
+  B["Robot 2<br/>same software"]
+  C["Robot 3<br/>same software"]
+  A <-->|"UDP: position, route,<br/>claims, bids"| B
+  B <--> C
+  A <--> C
+  A -.-> D["Dashboard<br/>only observes"]
+  B -.-> D
+  C -.-> D
+```
+
+| Step | What the robot does | Method |
+|---|---|---|
+| **Locate** | Combines wheels, floor markers and lidar | Extended Kalman filter |
+| **Plan** | Finds a route and avoids the announced routes of others in time | A*, D* Lite, SIPP |
+| **Agree** | Enters a cell or aisle only after every robot nearby has agreed | Distributed claims (Ricart-Agrawala) |
+| **Protect** | Never drives faster than it can stop within the space it sees | Independent safety shield |
+| **Share work** | Bids for each job with its expected completion time | Auction, with records that merge after a radio gap |
+| **Recover** | Resolves deadlocks, takes over the jobs of failed robots, recharges in time | Wait-for graph, timeouts, energy forecast |
+
+The full explanation with examples you can run: [How the algorithms work](documentation/03-algorithms.md).
+
+## Results
+
+Time to finish all jobs, on identical seeds for every method. A positive number means the decentralized fleet was faster.
+
+<img src="documentation/results/saving-by-fleet.png" alt="Time saved against stop-and-wait: 5.1% with 3, 7.8% with 5 and 8.9% with 10 robots; the goal was 20%" width="75%">
+
+| Situation | Robots | Pairs | Against stop-and-wait | Against a central planner |
+|---|---|---|---|---|
+| Normal operation | 3 | 30 | **5.1%** (2.7 to 7.4) | −1.0% (−3.1 to 1.1) |
+| Normal operation | 5 | 30 | **7.8%** (6.0 to 9.7) | 1.0% (−1.2 to 3.0) |
+| Normal operation | 10 | 30 | **8.9%** (5.7 to 12.5) | **8.4%** (6.2 to 10.8) |
+| Blocked aisles | 10 | 10 | **26.8%** (11.4 to 43.2) | not compared |
+| 10% of radio packets lost | 10 | 10 | **6.2%** (3.4 to 9.3) | not compared |
+
+In brackets: 95% interval. Bold: the interval excludes zero.
+
+- **The project's own goal of 20% in normal operation was not reached.**
+- With 3 and 5 robots there is no clear difference to the central planner.
+- With blocked aisles, stop-and-wait did not finish 3 of its 10 runs. They count with the time limit of 1,200 s.
+- **Interim:** 497 of 624 planned trials are finished. Heavier radio loss, robot failures and 20 robots are still running.
+
+Everything else: [all tests and simulations](documentation/04-results.md) · [paper](documentation/latex/paper.pdf) ·
+[complete report](documentation/latex/report.pdf) · [raw data and charts](documentation/results/README.md)
+
+## More commands
+
+First activate the environment, in each new terminal: `. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`.
 
 | Command | Purpose |
 |---|---|
 | `python -m backend.main dashboard --robots 8 --tasks 40 --method B0` | Another fleet size or method |
-| `python -m backend.main --config configs/layouts/small.yaml dashboard --robots 3` | [Another layout](configs/README.md) |
+| `python -m backend.main --config configs/layouts/small.yaml dashboard --robots 3` | [Another warehouse](configs/README.md) |
 | `python -m backend.main dashboard --host 0.0.0.0` | Let other devices open it. There is **no login**: use only a trusted network |
 | `python -m backend.main distributed` | Three robot processes without a dashboard |
 | `python -m experiments.evaluate` | The main experiment. Takes hours and can be continued after a stop |
-
-![Following one robot](documentation/images/dashboard-3d-follow.png)
 
 ## New here?
 
 | You want to | Go to |
 |---|---|
 | Install it and try it for an hour | [Getting started](documentation/00-getting-started.md), with a learning path, exercises and a glossary |
-| Understand the algorithms | [How the algorithms work](documentation/03-algorithms.md), step by step with examples you can run |
+| Understand the algorithms | [How the algorithms work](documentation/03-algorithms.md), step by step |
 | Find your way in the code | [Backend guide](backend/README.md). Every package has its own page with an experiment and questions |
-| Prepare a report or viva | [Project report](documentation/02-project-report.md) and [all results](documentation/04-results.md) |
+| Prepare a report or viva | [Project report](documentation/02-project-report.md), with likely questions |
 
-## Results
-
-Time to finish all jobs, 30 paired seeds per fleet size, in simulation:
-
-| Robots | Against stop-and-wait | 95% interval | Against the central planner | 95% interval |
-|---|---|---|---|---|
-| 3 | 5.1% less | 2.7 to 7.4 | 1.0% more | 1.1 less to 3.1 more |
-| 5 | 7.8% less | 6.0 to 9.7 | 1.0% less | 1.2 more to 3.0 less |
-| 10 | 8.9% less | 5.7 to 12.5 | 8.4% less | 6.2 to 10.8 |
-
-The project's own goal of **20% was not reached**. No robot touched another robot or a rack in these trials. With 3 and 5 robots there is
-no clear difference to the central planner. Trials with disturbances and 20 robots are still running. All figures:
-[all results](documentation/04-results.md), [research paper](documentation/latex/paper.pdf).
-
-## Structure
+## Project structure
 
 ```text
 edge-amr-fleet/
