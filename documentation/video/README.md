@@ -26,11 +26,29 @@ algorithm names, the captions, the pointer and the chart were added for the vide
 In a terminal in the project's main folder, with the environment active (`. .venv/bin/activate`, on Windows `.venv\Scripts\activate.bat`):
 
 ```bash
-python documentation/video/voice.py                 # script and subtitles, on every system
-python documentation/video/voice.py --voice Aman    # also the voice-over, macOS only
+python documentation/video/voice.py        # script and subtitles, with estimated times
 ```
+
+The voice-over needs [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a free speech model that runs on your own computer (about 400 MB). Keep
+it in an environment of its own, because the project does not need it:
+
+```bash
+python -m venv voice-env                   # best outside the project folder
+. voice-env/bin/activate                   # on Windows: voice-env\Scripts\activate.bat
+pip install kokoro-onnx pyyaml
+```
+
+Download the model (`.onnx`) and the voices (`.bin`) from the releases page of
+[kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx/releases), then:
+
+```bash
+python documentation/video/voice.py --model kokoro-v1.0.onnx --voices voices-v1.0.bin
+```
+
+This writes `voice-over.wav` and measures the subtitles from the sound. It takes a few minutes, since each sentence is spoken twice. `--voice` picks
+another voice. The program stops with a message if a text does not fit its scene.
 
 The video itself is not made by a command. Record the screen while you use `./start.sh`, and put the voice-over under it with any video editor.
 
-**A real voice sounds better.** Read [`script.md`](script.md) aloud and replace the sound track. The computer voice belongs to macOS. Apple's
-licence allows it for personal, non-commercial use, so check the terms before you use the video for anything else.
+**The voice** is `am_michael` of Kokoro-82M, made by a computer. The model has the Apache 2.0 licence. To use your own voice, read
+[`script.md`](script.md) aloud and replace the sound track.

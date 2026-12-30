@@ -1,24 +1,25 @@
 # The explainer video: what is said, and what the screen shows meanwhile. Read by voice.py.
-# "[[slnc 400]]" is a pause of 400 ms for the computer voice. Leave it out when a person reads.
 # `written` turns words that are spelled for the voice into the ones for people.
 title: The Night Shift
 written:
   "R 0 3": R03
   "D star Lite": D* Lite
   "sip,": SIPP,
+  "Uggra wahla": Agrawala
+  "nineteen eighty-one": "1981"
 scenes:
   - name: Two in the morning
     seconds: 14
     screen: Title, then the 3D hall with six robots at work.
     say: >-
       It is two in the morning. Orders are waiting, and the warehouse is almost empty.
-      Six robots share these narrow aisles. [[slnc 300]] And nobody is directing the traffic.
+      Six robots share these narrow aisles. And nobody is directing the traffic.
   - name: The usual way
     seconds: 13
     screen: The hall from above, with the planned routes.
     say: >-
       Usually, one central computer tells every robot where to go. If it fails, everything stops.
-      [[slnc 200]] So here, every robot thinks for itself. Let's see how.
+      So here, every robot thinks for itself. Let's see how.
   - name: Where am I?
     seconds: 20
     screen: Riding along with R03.
@@ -37,7 +38,7 @@ scenes:
     file: backend/task_allocation/auction.py
     say: >-
       Second question: who takes the job? The robots hold an auction. Each one estimates when it could deliver,
-      and sends that bid to the others. The lowest bid takes the job. [[slnc 200]] There is no auctioneer.
+      and sends that bid to the others. The lowest bid takes the job. There is no auctioneer.
       Every robot keeps its own copy of the job list, and compares it with the others.
   - name: Which way?
     seconds: 25
@@ -58,7 +59,7 @@ scenes:
     file: backend/collision_avoidance/right_of_way.py
     say: >-
       But plans can clash. So before a robot enters a cell, it must claim it by radio, and wait until every robot nearby has answered.
-      The idea goes back to Ricart and Agrawala, in 1981. The robot that would lose more time goes first, and the other waits.
+      The idea goes back to Ricart and Uggra wahla, in nineteen eighty-one. The robot that would lose more time goes first, and the other waits.
       And in the log, you can read why.
   - name: The last word
     seconds: 19
@@ -78,18 +79,18 @@ scenes:
     file: backend/communication/peers.py, task_allocation/tasks.py
     say: >-
       Then R 0 3 breaks down. After three seconds of silence, the others know.
-      A job it had not collected yet goes back into the auction. The others keep working. [[slnc 200]] No server had to step in.
+      A job it had not collected yet goes back into the auction. The others keep working. No server had to step in.
       And once it is repaired, R 0 3 simply joins in again.
   - name: Does it work?
-    seconds: 15
+    seconds: 17
     screen: Chart of the evaluation, with the goal of 20 percent.
     say: >-
-      Does it work? In hundreds of simulated robot hours, no robot touched another robot or a rack.
-      The fleet finished five to nine percent sooner than robots that simply stop and wait.
-      Our goal was twenty percent, so there is more to do.
+      Does it work? In over six hundred simulated robot hours, no robot hit another, or a rack.
+      With three to ten robots, the work was done five to nine percent sooner than with stop-and-wait.
+      Only twenty robots reached our goal of twenty percent.
   - name: Morning
-    seconds: 13
+    seconds: 11
     screen: The hall from far away, then the closing title.
     say: >-
-      This is a simulation, not yet a real warehouse. But the robot programs are real, and they talk over a real network.
-      [[slnc 200]] No central brain. Just robots that talk to each other.
+      This is a simulation, not yet a real warehouse. But the robot programs are real.
+      No central brain. Just robots that talk to each other.

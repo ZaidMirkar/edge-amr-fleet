@@ -36,9 +36,9 @@ bids for jobs and avoids collisions, all on its own computer. The dashboard only
 
 ## The story in 3 minutes
 
-https://github.com/user-attachments/assets/073faace-f791-4e16-bde0-d2004a5ac987
+https://github.com/user-attachments/assets/4cb2f3e5-cfdc-4ac1-a61a-a24fe484f5ee
 
-**[Watch it in full quality](documentation/video/the-night-shift.mp4)** (33 MB; press *View raw* or the download button)
+**[Watch it in full quality](documentation/video/the-night-shift.mp4)** (35 MB; press *View raw* or the download button)
 
 *The Night Shift*: one uncut run with six robots. Each scene shows an algorithm at work, with the file that contains it.
 
