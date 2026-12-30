@@ -1,0 +1,53 @@
+\chapter{Phase 10: Integration}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+One command starts the whole distributed system: \texttt{python -m backend.\allowbreak{}main dashboard -{}-robots 5 -{}-tasks 25}. It runs one process per robot, the simulated warehouse and the gateway.
+
+\Needspace{16\baselineskip}\section{Two ways to run the same robot software}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.170\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.435\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.395\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{} & \textbf{Lockstep} & \textbf{Distributed} \\ \midrule \endhead
+\bottomrule \endfoot
+Robots & Objects in one process & One operating-system process each \\
+Messages & Bytes over a simulated radio & Bytes over real UDP sockets \\
+Time & Simulated, faster than real time & Real time \\
+Repeatable & Exactly, for a given seed & No \\
+Used for & Experiments and most tests & Dashboard, deployment \\
+\end{longtable}}
+
+\texttt{RobotAgent} is the same class in both. It receives a sensor frame and packets, and returns a command and packets.
+
+\Needspace{16\baselineskip}\section{Which test covers which requirement}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.449\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.551\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Requirement} & \textbf{Test} \\ \midrule \endhead
+\bottomrule \endfoot
+Robots work without any central program & \texttt{test\_\allowbreak{}operator.\allowbreak{}py::test\_\allowbreak{}fleet\_\allowbreak{}works\_\allowbreak{}without\_\allowbreak{}the\_\allowbreak{}gateway} \\
+Emergency stop reaches everybody, work resumes & \texttt{test\_\allowbreak{}operator.\allowbreak{}py::test\_\allowbreak{}emergency\_\allowbreak{}stop\_\allowbreak{}halts\_\allowbreak{}everybody\_\allowbreak{}and\_\allowbreak{}work\_\allowbreak{}resumes} \\
+Blocked aisle leads to a new route and peers learn of it & \texttt{test\_\allowbreak{}coordination.\allowbreak{}py::test\_\allowbreak{}blocked\_\allowbreak{}aisle\_\allowbreak{}causes\_\allowbreak{}a\_\allowbreak{}reroute\_\allowbreak{}and\_\allowbreak{}peers\_\allowbreak{}are\_\allowbreak{}told} \\
+Deadlock is resolved & \texttt{test\_\allowbreak{}coordination.\allowbreak{}py::test\_\allowbreak{}circular\_\allowbreak{}wait\_\allowbreak{}is\_\allowbreak{}detected\_\allowbreak{}and\_\allowbreak{}resolved} \\
+Safe with no communication & \texttt{test\_\allowbreak{}coordination.\allowbreak{}py::test\_\allowbreak{}head\_\allowbreak{}on\_\allowbreak{}without\_\allowbreak{}any\_\allowbreak{}communication} \\
+Work continues during a partition & \texttt{test\_\allowbreak{}tasks.\allowbreak{}py::test\_\allowbreak{}jobs\_\allowbreak{}are\_\allowbreak{}delivered\_\allowbreak{}during\_\allowbreak{}a\_\allowbreak{}partition} \\
+A failed robot's job is taken over & \texttt{test\_\allowbreak{}tasks.\allowbreak{}py::test\_\allowbreak{}job\_\allowbreak{}of\_\allowbreak{}a\_\allowbreak{}failed\_\allowbreak{}robot\_\allowbreak{}is\_\allowbreak{}taken\_\allowbreak{}over} \\
+Dashboard controls work end to end & \texttt{test\_\allowbreak{}operator.\allowbreak{}py::test\_\allowbreak{}dashboard\_\allowbreak{}end\_\allowbreak{}to\_\allowbreak{}end} \\
+Robots outside the simulator can be watched & \texttt{test\_\allowbreak{}operator.\allowbreak{}py::test\_\allowbreak{}gateway\_\allowbreak{}can\_\allowbreak{}watch\_\allowbreak{}robots\_\allowbreak{}outside\_\allowbreak{}the\_\allowbreak{}simulator} \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Files changed}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.405\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.595\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Change} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}main.\allowbreak{}py} & \texttt{dashboard} command: starts both programs and stops both on Ctrl+C \\
+\texttt{backend/\allowbreak{}gateway/\allowbreak{}app.\allowbreak{}py} & \texttt{-{}-robot} option \\
+\texttt{backend/\allowbreak{}communication/\allowbreak{}udp.\allowbreak{}py} & \texttt{parse\_\allowbreak{}address}, moved here from \texttt{node.\allowbreak{}py} \\
+\texttt{check.\allowbreak{}sh} & Also checks the ROS 2 folder's style \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Known limit}
+
+All robot processes were run on one computer. Communication between separate computers over Wi-Fi has not been tested.

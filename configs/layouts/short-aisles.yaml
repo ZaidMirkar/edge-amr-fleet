@@ -1,0 +1,5 @@
+# Four blocks with aisles of 4 cells. Many crossings and many ways around.
+extends: ../default.yaml
+warehouse:
+  rack_depth: 4
+  rack_blocks: 4

@@ -1,0 +1,391 @@
+\chapter{Phase 1: Architecture and Implementation Plan}
+
+Edge-AI Based Distributed Fleet Coordination and Autonomous Collision Avoidance for Smart Warehouses
+
+Status: approved 2026-12-30. Numbers here are design parameters or estimates, not measured results. Values changed during implementation are updated here and listed in \texttt{PROJECT\_\allowbreak{}STATUS.\allowbreak{}md}.
+
+\Needspace{16\baselineskip}\section{Design principles}
+
+\begin{enumerate}
+\item \textbf{Safety never depends on communication.} Each robot can always stop within the space it can see. Communication makes the fleet efficient; it does not make it safe.
+\item \textbf{The simulator is the world, not a coordinator.} It integrates physics and produces noisy sensor data. It never tells a robot what to do, and robots never read ground truth.
+\item \textbf{One agent codebase, two runtimes.} The same agent runs in a deterministic lockstep runtime (for experiments) and as one OS process per robot over real UDP (for demonstration and hardware).
+\item \textbf{The dashboard is an observer.} Killing it must not change fleet behaviour. This will be an automated test.
+\item \textbf{Claims come from experiments.} The baselines and metrics are fixed here, before any results exist.
+\end{enumerate}
+
+\Needspace{16\baselineskip}\section{As built: differences from this plan}
+
+This document is the plan from Phase 1. The phase documents describe the finished system. The main differences:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.310\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.343\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.347\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Planned} & \textbf{Built} & \textbf{Reason} \\ \midrule \endhead
+\bottomrule \endfoot
+Separate request and reply messages for right-of-way & Claims inside the periodic state message & Lost packets repair themselves (D4.1) \\
+ORCA in open areas & Claims everywhere, ORCA only studied & It got stuck in aisles and in crowds (E6.4) \\
+\texttt{baselines/\allowbreak{}} and \texttt{analytics/\allowbreak{}} folders & Settings in \texttt{core/\allowbreak{}methods.\allowbreak{}py}, \texttt{simulation/\allowbreak{}central.\allowbreak{}py}, \texttt{experiments/\allowbreak{}} & Baselines share almost all code with the proposed method \\
+pandas, PyTorch & Not used & CSV module and NumPy were enough \\
+ROS 2 message definitions & Standard messages only & Robots talk over UDP, ROS stays on the robot \\
+Live switching of local avoidance & Every switch of method starts a new run & There is only one avoidance method \\
+30 seeds in every cell & 30 nominal, 10 per disturbance, 8 with 20 robots & Simulation time \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{System architecture}
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\input{figures/system}}\caption{Planned system: robots talk directly, the gateway only observes}\end{figure}
+
+The task source announces that work exists. It does not choose who does it.
+
+\Needspace{10\baselineskip}\subsection{Inside one robot}
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\input{figures/agent-plan}}\caption{Planned structure of one robot}\end{figure}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.174\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.176\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.344\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.306\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Layer} & \textbf{Rate} & \textbf{Responsibility} & \textbf{Works without network?} \\ \midrule \endhead
+\bottomrule \endfoot
+Strategic & 1 Hz and on events & Tasks, charging, global route & Yes, on known tasks only \\
+Tactical & 5 Hz & Reservations, right-of-way, deadlock & Falls back to sight-based rules \\
+Reactive & 20 Hz & Tracking, local avoidance & Yes \\
+Safety shield & 20 Hz, last word & Clamp speed to the braking envelope & Yes \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Two runtimes}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.195\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.347\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.458\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{} & \textbf{Lockstep} & \textbf{Distributed} \\ \midrule \endhead
+\bottomrule \endfoot
+Processes & One & One per robot, plus simulator and gateway \\
+Network & Simulated and seeded & Real UDP sockets with injected loss and delay \\
+Clock & Virtual, faster than real time where possible & Wall clock \\
+Reproducible bit for bit & Yes & No, because the OS schedules it \\
+Used for & Experiments, tests, training & Demo, decentralization proof, hardware \\
+\end{longtable}}
+
+This split is needed because real processes cannot give identical trials for identical seeds. In lockstep mode agents still share no objects: they exchange only serialized bytes, and a test will enforce this.
+
+\Needspace{16\baselineskip}\section{Technology stack}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.164\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.255\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.294\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Area} & \textbf{Choice} & \textbf{Why} & \textbf{Rejected alternative} \\ \midrule \endhead
+\bottomrule \endfoot
+Agent and simulator & Python 3.12, NumPy & Installed here, and matches ROS2 Jazzy on Ubuntu 24.04 & Python 3.14: no match with that ROS2 release \\
+Peer messaging & UDP with MessagePack & Runs on macOS, Linux and Pi with one small dependency & JSON: larger. ROS2 only: cannot run on this Mac today \\
+ROS2 & Thin adapter over the same message schema & Keeps the core testable without ROS2 & Building everything on \texttt{rclpy} \\
+Gateway & FastAPI and WebSocket & Small, typed, async & Flask-SocketIO \\
+Dashboard & React, TypeScript, Vite, Tailwind, Recharts & As requested &  \\
+Map rendering & Canvas & Smooth with 20 robots, trails and a heatmap & SVG: many DOM nodes per frame \\
+Config & YAML validated at load & Readable, and bad values fail early &  \\
+Tests & pytest, Hypothesis & Hypothesis suits protocol invariants &  \\
+Statistics & pandas, SciPy, Matplotlib & Experiments only, not installed on robots &  \\
+Learning (optional) & PyTorch to train, NumPy to run & Robots do not need PyTorch &  \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Module breakdown}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+edge-amr-fleet/
+|-- backend/
+|   |-- core/                 types, config, clock, geometry
+|   |-- hal/                  RobotDriver interface; simulator driver; hardware template
+|   |-- environment/          layout, zones, obstacles, stations
+|   |-- simulation/           physics, sensors, fault injection, both runtimes
+|   |-- agents/               agent loop, state machine, localization, decision log
+|   |-- communication/        codec, UDP and simulated transports, membership, sync
+|   |-- planning/             A*, D* Lite, SIPP, reservations, congestion costs
+|   |-- collision\_avoidance/  prediction, TTC, negotiation, ORCA, safety shield
+|   |-- deadlock\_detection/   wait-for graph, recovery
+|   |-- task\_allocation/      bids, claims, leases, reassignment
+|   |-- battery\_management/   energy model, charging policy
+|   |-- baselines/            stop-and-wait, centralized planner
+|   |-- learning/             optional RL module
+|   |-- analytics/            metrics, CSV export
+|   |-- gateway/              observer and WebSocket API
+|   `-- main.py
+|-- ros2\_ws/                  message definitions and adapter node
+|-- frontend/  tests/  experiments/  configs/  documentation/  docker/
+|-- PROJECT\_STATUS.md
+`-- README.md
+\end{Verbatim}
+
+Additions to the suggested layout: \texttt{core}, \texttt{hal}, \texttt{baselines}, \texttt{learning}, \texttt{gateway} and \texttt{ros2\_\allowbreak{}ws}. An import rule, checked by a test, forbids agent-side modules from importing \texttt{simulation}.
+
+\textbf{Hardware abstraction.} \texttt{RobotDriver} exposes \texttt{read\_\allowbreak{}odometry}, \texttt{read\_\allowbreak{}pose\_\allowbreak{}fix}, \texttt{read\_\allowbreak{}scan}, \texttt{read\_\allowbreak{}battery},
+
+\texttt{command\_\allowbreak{}velocity(v,\allowbreak{} w)} and \texttt{emergency\_\allowbreak{}stop}. Moving to hardware means writing one new driver.
+
+\textbf{Warehouse model.} 39 m x 24 m with 1 m cells. Racks form one-robot-wide aisles joined by wider cross aisles, with pickup and drop stations and chargers. Robots are discs of radius 0.35 m with differential drive, maximum speed 1.5 m/s and braking of 1.0 m/s\ensuremath{^2}. Aisles are two-way by default because that creates the head-on conflicts this project must solve.
+
+\textbf{State machine.} The operating states you listed, with two orthogonal flags. \texttt{COMMUNICATION\_\allowbreak{}DEGRADED} is tracked separately from the activity, because a robot can be both \texttt{DELIVERING} and degraded. The dashboard shows the most severe state and the underlying activity.
+
+\Needspace{16\baselineskip}\section{Communication protocol}
+
+Every packet carries: protocol version, message type, sender ID, boot ID, sequence number, send time and body. The boot ID distinguishes a restarted robot from old packets.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.289\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.262\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.448\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Message} & \textbf{Trigger} & \textbf{Purpose} \\ \midrule \endhead
+\bottomrule \endfoot
+STATE & 10 Hz & Pose, velocity, uncertainty, battery, status; doubles as heartbeat \\
+INTENT & 2 Hz and on replan & Timed path for the next 15 s, destination, what I am waiting for \\
+ZONE\_REQUEST / REPLY / RELEASE & On approach & Right-of-way for an aisle or intersection \\
+TASK\_ANNOUNCE / BID / CLAIM / TASK\_STATUS & On events & Distributed auction \\
+HAZARD & On events & Blocked cell or failed robot, with expiry \\
+SYNC\_DIGEST / SYNC\_DELTA & 1 Hz / on mismatch & Repair missed state after loss or partition \\
+ESTOP & On events, repeated & Fleet-wide stop \\
+DECISION & On events & Telemetry only; peers ignore it \\
+\end{longtable}}
+
+\textbf{Delivery.} Periodic messages are never retransmitted, because the next one replaces them. Requests, claims and releases are repeated until acknowledged, and handling them twice has no extra effect.
+
+\textbf{Staleness.} Reject a packet if its boot ID or sequence number is old. Age is measured on the receiver's own clock, plus an estimated transit delay from echoed timestamps. Clocks should be synchronized with chrony, and reservations carry an error margin.
+
+\textbf{Membership.} \texttt{ALIVE} until 1 s of silence, then \texttt{SUSPECT}, then \texttt{LOST} at 3 s. At 10 Hz, \texttt{SUSPECT} needs about 10 consecutive losses. With independent 30\% loss that is 0.3\textasciicircum{}10, or about 6 in a million per window. At 50\% it is about 1 in 1,000. Real Wi-Fi loss comes in bursts, so the simulator will include a burst-loss model.
+
+\textbf{Load estimate for 20 robots.} Assuming 150-byte STATE and 500-byte INTENT bodies plus 28 bytes of UDP/IP header, unicast to every peer is about 4,560 packets/s and 8.6 Mbit/s. Wi-Fi multicast reduces packet count but is sent without acknowledgement at a low rate. Unicast is the default, with multicast for discovery and as an option.
+
+\textbf{Security.} The prototype assumes a trusted network. An optional shared-key HMAC rejects forged packets. Confidentiality is out of scope.
+
+\Needspace{16\baselineskip}\section{Algorithms and mathematics}
+
+\Needspace{10\baselineskip}\subsection{Path planning}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.182\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.258\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.288\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.272\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Role} & \textbf{Complexity} & \textbf{Trade-off} \\ \midrule \endhead
+\bottomrule \endfoot
+A* & Shortest static path; baseline planner & O(E log V) & Ignores other robots \\
+D* Lite & Repairs the route when a cell is blocked & Worst case as A*; usually less for local changes & More state and more complex code \\
+Windowed SIPP with shared reservations & Cooperative, time-aware planning & O(I log I) for I cell-interval states, plus edges & Depends on priority order, so not optimal or complete \\
+ORCA & Smooth avoidance in open areas & O(n) expected per robot for n neighbours & Can deadlock in narrow aisles \\
+\end{longtable}}
+
+SIPP (Safe Interval Path Planning) is a form of reservation-based Cooperative A*. It searches over
+
+\texttt{(cell,\allowbreak{} free time interval)} instead of \texttt{(cell,\allowbreak{} every timestep)}, which suits robots with real acceleration. The window is 15 s and is replanned as the robot moves.
+
+\textbf{Execution drift.} Real robots run late. Reservations therefore fix the \emph{order} in which robots use a cell. A robot enters only once its predecessor has left, even if the scheduled time has passed.
+
+\textbf{Congestion-aware cost} for zone z with predicted density \ensuremath{\rho} and capacity C:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+cost = (length / v\_max) \ensuremath{\cdot} (1 + \ensuremath{\alpha} \ensuremath{\cdot} (\ensuremath{\rho}\_z / C\_z)\textasciicircum{}\ensuremath{\beta})
+\end{Verbatim}
+
+\ensuremath{\rho} combines current occupancy with peers' INTENT messages. A route changes only if the saving exceeds a threshold, which prevents robots from oscillating between two aisles.
+
+\Needspace{10\baselineskip}\subsection{Localization}
+
+An extended Kalman filter over (x, y, \ensuremath{\theta}) fuses drifting wheel odometry with intermittent noisy pose fixes, such as floor markers. Its covariance feeds collision prediction and is shared in STATE.
+
+\Needspace{10\baselineskip}\subsection{Collision prediction}
+
+For relative position p, relative velocity v and combined radius R, solve \textbar{}p + v\ensuremath{\cdot}t\textbar{} = R:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+a = v\ensuremath{\cdot}v,  b = p\ensuremath{\cdot}v,  c = p\ensuremath{\cdot}p \ensuremath{-} R\ensuremath{^2}
+TTC = (\ensuremath{-}b \ensuremath{-} \ensuremath{\surd}(b\ensuremath{^2} \ensuremath{-} a\ensuremath{\cdot}c)) / a     if a \textgreater{} 0, b \textless{} 0 and b\ensuremath{^2} \ensuremath{\geq} a\ensuremath{\cdot}c; otherwise no collision
+                                  (c \ensuremath{\leq} 0 means the discs already overlap)
+\end{Verbatim}
+
+Straight-line TTC gives false alarms at corners, so the robot also steps both \emph{intended} paths over a 5 s horizon. With predicted distance d(t) and position uncertainty \ensuremath{\sigma}(t) along the line between the robots:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+risk = max over t of \ensuremath{\Phi}((R \ensuremath{-} d(t)) / \ensuremath{\sigma}(t))
+\end{Verbatim}
+
+At each instant this is a conservative bound under the Gaussian model, because it replaces the disc with a half-plane containing it.
+
+\textbf{On the term \textquotedbl{}AI\textquotedbl{}.} This is probabilistic prediction and planning, not a trained neural network. Present it that way in a viva. Learning is confined to section 5.8.
+
+\Needspace{10\baselineskip}\subsection{Right-of-way negotiation}
+
+Aisles and intersections are \emph{zones}. Before entering, robot i computes its cost of giving way:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+y\_i = w\_i \ensuremath{\cdot} min(extra time if I wait, extra time if I reroute) + aging \ensuremath{\cdot} time already waited
+\end{Verbatim}
+
+The weight \ensuremath{w_{i}} reflects deadline, payload and battery urgency. The robot with the \textbf{lower} cost yields, using whichever of waiting or rerouting is cheaper for it. Ties break by ID. Three rules make this sound:
+
+\begin{itemize}
+\item \ensuremath{y_{i}} is frozen when the request is sent, so all robots compare the same numbers.
+\item A robot already inside a zone always keeps it.
+\item Aisle grants are directional, so robots may follow each other in the same direction.
+\end{itemize}
+
+Because frozen scores plus IDs form a total order, one zone's requests cannot create circular waiting. Circles can still form across \emph{several} zones, so section 5.5 is still needed. The exchange follows Ricart-Agrawala mutual exclusion and costs about 2(N\ensuremath{-}1) messages per entry before retransmission.
+
+\textbf{With a silent peer.} Mutual exclusion cannot be both safe and always available during a network partition. If the silent peer could physically have reached the zone (last position plus v\_max times silence), the robot does not assume it is clear. It enters only by sight at reduced speed.
+
+\Needspace{10\baselineskip}\subsection{Deadlock detection and recovery}
+
+Each INTENT says whom the robot is waiting for, so every robot builds its own wait-for graph and finds cycles by depth-first search in O(V+E). A cycle must persist across several updates before anyone acts, since delayed messages can show a deadlock that is not there. All members then apply the same rule: the lowest-cost robot with a free retreat backs out to a passing point and replans. Aging prevents the same robot from always losing.
+
+If two robots meet head-on without communication, the one that has travelled less far into the aisle reverses. Ties break by compass direction. Both robots can observe these facts, so no message is needed.
+
+\Needspace{10\baselineskip}\subsection{Safety shield}
+
+Stopping distance with reaction time \ensuremath{t_{r}} and braking a:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+d\_stop(v) = v\ensuremath{\cdot}t\_r + v\ensuremath{^2} / (2a)
+\end{Verbatim}
+
+With \ensuremath{t_{r}} = 0.15 s, v = 1.5 m/s and a = 1.0 m/s\ensuremath{^2}, d\_stop = 1.35 m. Two robots head-on need 2\ensuremath{\cdot}1.35 + 2\ensuremath{\cdot}0.35 + 0.2 margin = 3.6 m, which is inside the assumed 6 m sensor range. At blind corners the robot limits its speed so that d\_stop fits in half the clear distance it can see. The shield can only slow or stop the robot.
+
+This argument assumes the sensor detects the obstacle, braking performs as modelled, and nothing drives into an already stopped robot. The simulation will test it, but that is not a safety certification.
+
+\Needspace{10\baselineskip}\subsection{Task allocation, energy and recovery}
+
+\textbf{Auction.} Each robot bids its estimated completion time:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+bid = time to finish current work + travel + service + congestion penalty
+\end{Verbatim}
+
+A robot may bid only if
+
+\begin{Verbatim}[commandchars=\\\{\}]
+E\_now \ensuremath{-} E\_task \ensuremath{-} E\_to\_nearest\_charger \ensuremath{\geq} E\_reserve
+\end{Verbatim}
+
+Bids are broadcast for a short window. Every robot independently picks the lowest (bid, ID), and the winner sends a CLAIM carrying an epoch number and a 10 s lease that it keeps renewing. If a partition produces two winners, a fixed merge rule on (progress, epoch, bid, ID) leaves one after reconnection.
+
+\textbf{Energy model.} For robot mass m, payload \ensuremath{m_{L}}, rolling resistance \ensuremath{c_{r}} and drivetrain efficiency \ensuremath{\eta}:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+P = P\_idle + max(0, (m + m\_L)\ensuremath{\cdot}(c\_r\ensuremath{\cdot}g + a)\ensuremath{\cdot}v) / \ensuremath{\eta}
+\end{Verbatim}
+
+Charging is linear to 80\% and then tapers. Robots reserve chargers through the same lease mechanism.
+
+\textbf{Robot failure.} A silent robot and a dead robot look identical over the network. So:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.395\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.605\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Situation} & \textbf{Action} \\ \midrule \endhead
+\bottomrule \endfoot
+Task not yet picked up & Reassigned when the lease expires \\
+Payload already on the lost robot & Task is marked stranded. Reissued only if source stock allows; otherwise flagged for a person \\
+Lost robot's location & Avoided. Marked as a fixed obstacle once a peer sees it stationary \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Optional learning module}
+
+Scope: a small policy with shared parameters that adjusts congestion weights and intersection urgency (\ensuremath{w_{i}}, \ensuremath{\alpha}). It only picks among options the classical planner already considers valid, and the safety shield stays active. It is trained and tested on separate seeds. If it does not beat the classical policy, the report will say so.
+
+\Needspace{10\baselineskip}\subsection{Explainability}
+
+Each decision record stores the rule that fired, the actual input values and the rejected alternatives. The sentence on the dashboard is generated from that record, so the explanation cannot differ from the real reason.
+
+\Needspace{16\baselineskip}\section{Evaluation plan (fixed before results)}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.245\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.439\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.315\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Configuration} & \textbf{Coordination} & \textbf{Allocation} \\ \midrule \endhead
+\bottomrule \endfoot
+B0 & Stop-and-wait: A*, halt when blocked, fixed-priority timeout & Nearest idle robot \\
+B0+ & Stop-and-wait & Auction \\
+B1 & Centralized prioritized planner, full information & Central greedy \\
+P\ensuremath{-} & Proposed & Nearest idle robot \\
+P & Proposed & Auction \\
+\end{longtable}}
+
+B0, B0+, P\ensuremath{-} and P separate the gain from coordination from the gain from allocation. B1 is the \emph{strong} baseline. With perfect communication it may beat P, and that would be reported. The case for P is that it has no single point of failure.
+
+\begin{itemize}
+\item \textbf{Fleet sizes:} 3, 5, 10, 20.
+\item \textbf{Scenarios:} nominal, blocked aisle, 10/30/50\% loss, partition, robot failure, forced head-on, low battery. B1 is also tested with coordinator failure.
+\item \textbf{Trials:} 30 paired seeds per cell, with identical layout, starts, tasks and faults.
+\item \textbf{Statistics:} paired difference with 95\% bootstrap interval, plus Wilcoxon signed-rank test. Trials that do not finish are reported, never dropped.
+\item \textbf{Collision:} footprints overlap in ground truth. \textbf{Near miss:} clearance below 0.2 m while closing.
+\item \textbf{Primary target:} P at least 20\% faster than B0 in total completion time.
+\end{itemize}
+
+\textbf{Expectation.} With 3 robots there may be too little traffic for coordination alone to give 20\%. Gains should grow with congestion. If the target is missed at some fleet size, the result stands as measured.
+
+\Needspace{16\baselineskip}\section{Development roadmap}
+
+Times are rough estimates of my own working time, including test runs. They exclude your review time, hardware work and the full experiment batch, whose run time can only be estimated after simulator speed is measured in Phase 2.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.193\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.288\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.343\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Phase} & \textbf{Output} & \textbf{Exit test} & \textbf{Estimate} \\ \midrule \endhead
+\bottomrule \endfoot
+2 Environment and simulator & Layout, physics, sensors, fault hooks & Same seed gives same trace; no teleporting; speed measured & 5-10 min \\
+3 Robot agents & HAL, EKF, state machine, tracking, shield & 3 robots drive routes; no simulator imports in agents & 5-10 min \\
+4 Communication & Codec, transports, membership, sync & 3 processes exchange UDP; stale packets rejected & 5-10 min \\
+5 Planning & A*, D* Lite, SIPP, \textbf{B0 baseline} & D* Lite cost equals A*; reservations never overlap & 10-15 min \\
+6 Avoidance and deadlock & TTC, zones, ORCA, wait-for graph & Zero collisions in stress seeds; forced deadlocks clear & 15-30 min \\
+7 Allocation & Auction, leases, congestion routing & One owner per task after a partition heals & 5-10 min \\
+8 Battery and recovery & Energy, charging, failure handling & Kill a robot mid-task; work is reassigned & 5-10 min \\
+9 Dashboard & Gateway and React UI & Fleet unaffected when the gateway is killed & 10-20 min \\
+10 Integration & Full distributed demo & All scenario controls work end to end & 10-15 min \\
+11 Experiments & B1, runner, CSV, charts, optional RL & Every chart regenerates from CSV & 15-30 min plus batch \\
+12 Finish & Full documentation, ROS2 adapter, deployment guide & Clean install follows the README & 10-20 min \\
+\end{longtable}}
+
+Phase 6 is the least certain. One change from your order: the B0 baseline moves from Phase 11 to Phase 5, so that later features can be checked against it as they are built.
+
+Each phase ends with passing tests, run instructions and an updated \texttt{PROJECT\_\allowbreak{}STATUS.\allowbreak{}md}.
+
+\Needspace{16\baselineskip}\section{Requirements}
+
+\textbf{This machine (checked 2026-12-30):} Apple Silicon Mac, 8 cores, 8 GB RAM, 67 GB free, Python 3.12.5.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.325\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.285\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.390\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Needed} & \textbf{Status} & \textbf{From phase} \\ \midrule \endhead
+\bottomrule \endfoot
+Python 3.12 & Installed & 2 \\
+Node.js LTS & \textbf{Missing} & 9 \\
+Docker, or a Linux machine & \textbf{Missing} & 12, to test the ROS2 adapter and containers \\
+ROS2 Jazzy & \textbf{Missing} & 12, inside Docker or Linux \\
+\end{longtable}}
+
+\Needspace{8\baselineskip}
+
+\textbf{Robots, later:}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.214\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.786\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Part} & \textbf{Recommendation} \\ \midrule \endhead
+\bottomrule \endfoot
+Computer & Raspberry Pi 5 or Pi 4 (4 GB or more) with Ubuntu 24.04 and ROS2 Jazzy \\
+Jetson & Original Jetson Nano is limited to JetPack 4 (Ubuntu 18.04), so it needs containers. Orin Nano is a better choice, with JetPack 7.2 (Ubuntu 24.04) no container is needed \\
+Sensors & 2D lidar, wheel encoders, IMU, floor-marker camera \\
+Safety & Hardware emergency-stop circuit independent of this software \\
+Network & 5 GHz access point on a local LAN; no internet needed \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Risks and mitigation}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.302\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.269\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.429\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Risk} & \textbf{Effect} & \textbf{Mitigation} \\ \midrule \endhead
+\bottomrule \endfoot
+Hidden centralization through the simulator & Core claim fails under questioning & Separate processes, import rule, bytes-only exchange, kill-the-gateway test \\
+20\% target not met & A success criterion fails & Separate coordination and allocation gains; report by fleet size \\
+Weak baseline accusation & Results dismissed & B1 strong baseline; rules fixed here in advance \\
+Robots disagree under packet loss & Conflicting right-of-way & Repeated requests, sight-only entry, independent shield \\
+ORCA assumes free sideways motion & Poor tracking on differential drive & Enlarged radius, open areas only, shield underneath \\
+Livelock or repeated rerouting & Robots move but finish nothing & Aging, frozen scores, change threshold, progress watchdog \\
+False deadlock or false failure detection & Wasted moves, duplicated work & Persistence check, leases, merge rule \\
+Python too slow at 20 robots & Missed control deadlines & Measure per-tick time from Phase 3; optimize only what profiling shows \\
+8 GB RAM with 20 processes and a browser & Slow demo & Demo with 3-10 processes; use lockstep mode for 20 \\
+ROS2 adapter untested on this Mac & Unverified claim & Mark it unverified until run on Linux or Docker \\
+Simulation differs from hardware & Overclaimed results & Label all results as simulation; staged bring-up guide \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Limits of what will be claimed}
+
+\begin{itemize}
+\item Results are simulation results. No physical robot is controlled.
+\item Emergency stop is a software feature, not a certified safety function. Real sites need compliance work such as ISO 3691-4.
+\item The planner is not globally optimal, and distributed prioritized planning has no completeness guarantee.
+\item Changing local avoidance can happen live. Switching between baseline and proposed coordination restarts the scenario, because their reservation states are incompatible.
+\end{itemize}

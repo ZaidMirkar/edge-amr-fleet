@@ -1,0 +1,5 @@
+# Racks one cell wide, so that aisles are close together.
+extends: ../default.yaml
+warehouse:
+  aisles: 16
+  rack_width: 1

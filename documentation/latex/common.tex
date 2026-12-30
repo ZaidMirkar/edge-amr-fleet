@@ -1,0 +1,12 @@
+% Shared by paper.tex and report.tex
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\definecolor{accent}{HTML}{257DE0}
+\tikzset{
+  box/.style={draw=black!55, rounded corners=2pt, align=center, font=\footnotesize, inner sep=4pt},
+  key/.style={box, draw=accent, thick, fill=accent!8},
+  to/.style={-{Stealth[length=4pt]}, black!65}, both/.style={{Stealth[length=4pt]}-{Stealth[length=4pt]}, black!65}}
+\graphicspath{{../results/}{../images/}}
+\input{generated/numbers}

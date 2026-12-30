@@ -1,0 +1,17 @@
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[box] (hal) {HAL: odometry, fixes,\\scan, battery};
+  \node[box, right=of hal] (loc) {Localization};
+  \node[box, below=of loc] (per) {Perception};
+  \node[box, below=of per] (net) {Peer table};
+  \node[box, right=of per] (pred) {Prediction, TTC};
+  \node[box, below=of net] (task) {Jobs, auction,\\battery};
+  \node[box, right=of task] (plan) {Planner};
+  \node[box, right=of pred] (neg) {Negotiation,\\deadlock};
+  \node[box, above=of neg] (lca) {Local avoidance};
+  \node[key, right=of lca] (sh) {Safety shield};
+  \node[box, below=of neg] (xai) {Decision log};
+  \draw[to] (hal) -- (loc); \draw[to] (hal) |- (per);
+  \draw[to] (loc) -- (pred); \draw[to] (per) -- (pred); \draw[to] (net) -- (pred);
+  \draw[to] (task) -- (plan); \draw[to] (plan) -- (neg); \draw[to] (pred) -- (neg);
+  \draw[to] (neg) -- (lca); \draw[to] (lca) -- (sh); \draw[to] (neg) -- (xai);
+\end{tikzpicture}

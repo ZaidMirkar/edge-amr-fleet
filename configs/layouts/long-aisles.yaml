@@ -1,0 +1,5 @@
+# One block with aisles of 16 cells. Meeting inside an aisle costs a long way back.
+extends: ../default.yaml
+warehouse:
+  rack_depth: 16
+  rack_blocks: 1

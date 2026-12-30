@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Dashboard: installed packages and the built page
+node_modules/
+frontend/dist/
+
+# Raw experiment runs. The results used in the documents are in documentation/results/
+output/
+
+# LaTeX by-products. The PDFs and the generated chapters are kept
+documentation/latex/*.aux
+documentation/latex/*.log
+documentation/latex/*.out
+documentation/latex/*.toc
+documentation/latex/*.fls
+documentation/latex/*.fdb_latexmk
+documentation/latex/*.synctex.gz
+
+# ROS 2 build
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Secrets of a real fleet
+*.key
+.env
+
+# Computers and editors
+.DS_Store
+.idea/
+.vscode/

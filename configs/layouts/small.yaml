@@ -1,0 +1,9 @@
+# A corner of a hall. Good for 1 to 3 robots and for looking at single encounters.
+extends: ../default.yaml
+warehouse:
+  aisles: 3
+  rack_depth: 5
+  rack_blocks: 1
+  drop_stations: 2
+  chargers: 1
+  loading_stations: 1

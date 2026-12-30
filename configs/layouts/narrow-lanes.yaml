@@ -1,0 +1,5 @@
+# Every lane is one robot wide. The hardest case for giving way.
+extends: ../default.yaml
+warehouse:
+  cross_aisle_width: 1
+  side_lane_width: 1

@@ -1,0 +1,99 @@
+\chapter{Phase 3: Robot Agents}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+Each robot now estimates its own position, notices objects that are not on the floor plan, drives a route and limits its speed so it can always stop. Routes are still given from outside, and robots do not talk to each other yet.
+
+\Needspace{16\baselineskip}\section{One control tick inside a robot}
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\input{figures/step}}\caption{One control step of a robot}\end{figure}
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.376\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.624\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}hal/\allowbreak{}driver.\allowbreak{}py} & \texttt{RobotDriver}: the three methods (\texttt{read}, \texttt{write}, \texttt{emergency\_\allowbreak{}stop}) any robot body must provide \\
+\texttt{backend/\allowbreak{}hal/\allowbreak{}hardware\_\allowbreak{}template.\allowbreak{}py} & Skeleton for a physical robot. Every method raises \texttt{NotImplementedError}, so it cannot be mistaken for working code \\
+\texttt{backend/\allowbreak{}hal/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py}, \texttt{backend/\allowbreak{}agents/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py}, \texttt{backend/\allowbreak{}collision\_\allowbreak{}avoidance/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package descriptions only \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}types.\allowbreak{}py} (changed) & Added \texttt{ActuatorCommand} (velocity plus pick, drop or charge) and the load barcode and charging flag in \texttt{SensorFrame} \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}config.\allowbreak{}py}, \texttt{configs/\allowbreak{}default.\allowbreak{}yaml} (changed) & New \texttt{agent} section: cruise speed, reaction time, shield margins, obstacle confirmation time \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}geometry.\allowbreak{}py} (changed) & \texttt{raycast\_\allowbreak{}faces} also reports which way the hit wall faces, needed for map matching \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}localization.\allowbreak{}py} & Extended Kalman filter: odometry prediction, marker update with outlier gate, lidar map matching \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}perception.\allowbreak{}py} & Separates lidar returns into floor plan and foreign objects, and keeps a map of blocked cells \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}tracking.\allowbreak{}py} & Follows a cell path: drives straight runs, stops and turns at corners, never enters a cell beyond its limit \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}decision\_\allowbreak{}log.\allowbreak{}py} & Stores the rule and values behind each decision and builds the sentence from them \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}agent.\allowbreak{}py} & Connects the modules above \\
+\texttt{backend/\allowbreak{}collision\_\allowbreak{}avoidance/\allowbreak{}shield.\allowbreak{}py} & Stopping-distance formula, its inverse, and the speed limit \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}world.\allowbreak{}py}, \texttt{lockstep.\allowbreak{}py}, \texttt{demo.\allowbreak{}py} (changed) & \texttt{World.\allowbreak{}apply} carries out actuator commands; the runner accepts them; \texttt{full\_\allowbreak{}route} gives cell-by-cell test routes \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}agent.\allowbreak{}py} & 18 tests, from single formulas to complete routes on three seeds \\
+\texttt{experiments/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py}, \texttt{experiments/\allowbreak{}parallel.\allowbreak{}py} & Runs independent trials on several cores, leaving two free \\
+\texttt{experiments/\allowbreak{}localization\_\allowbreak{}accuracy.\allowbreak{}py} & Position error against ground truth over many seeds \\
+\texttt{check.\allowbreak{}sh} & Runs every test file, linting and typing in parallel. Fails if any of them did not run \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{How the methods work}
+
+\textbf{Kalman filter.} Odometry moves the estimate and grows its covariance P. Each measurement z with noise R corrects it:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+K = P H\ensuremath{^\top} (H P H\ensuremath{^\top} + R)\ensuremath{^-}\ensuremath{^1}      state += K (z \ensuremath{-} predicted)      P = (I \ensuremath{-} K H) P
+\end{Verbatim}
+
+A marker measures the whole pose, so H is the identity. A marker reading is rejected if its squared, covariance-scaled error exceeds 16.27 (the 99.9\% chi-squared point for 3 values). After three rejections in a row the robot trusts the marker and restarts, because its own estimate is probably wrong.
+
+\textbf{Lidar map matching.} For a wall facing along x at distance X, a beam at world angle \ensuremath{\varphi} should measure
+
+\texttt{h =\allowbreak{} (X \ensuremath{-} x)/\allowbreak{}cos \ensuremath{\varphi}}. Its row of H is \texttt{[\ensuremath{-}1/\allowbreak{}cos \ensuremath{\varphi},\allowbreak{} 0,\allowbreak{} h\ensuremath{\cdot}tan \ensuremath{\varphi}]}. For a wall facing along y it is
+
+\texttt{[0,\allowbreak{} \ensuremath{-}1/\allowbreak{}sin \ensuremath{\varphi},\allowbreak{} \ensuremath{-}h/\allowbreak{}tan \ensuremath{\varphi}]}. All beams are fused in one step using the information form:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+P\_new\ensuremath{^-}\ensuremath{^1} = P\ensuremath{^-}\ensuremath{^1} + H\ensuremath{^\top} H / \ensuremath{\sigma}\ensuremath{^2}
+\end{Verbatim}
+
+Beams differing from the plan by over 25 cm are skipped, since they probably hit a robot or pallet.
+
+\textbf{Foreign objects.} A return more than 12 cm from any rack or wall is foreign. A cell becomes \emph{blocked} after a foreign object has stayed in it for 1 s, and reopens when the lidar sees through it.
+
+\textbf{Safety shield.} The allowed speed is the inverse of the stopping distance:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+v\_safe(gap) = \ensuremath{-}a\ensuremath{\cdot}t\_r + \ensuremath{\surd}((a\ensuremath{\cdot}t\_r)\ensuremath{^2} + 2\ensuremath{\cdot}a\ensuremath{\cdot}gap)
+\end{Verbatim}
+
+The full gap counts for racks. For foreign objects only half counts, because the object may be a robot that also needs room to stop. The shield can only lower the speed.
+
+\Needspace{16\baselineskip}\section{Problems found and fixed}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.555\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.445\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Problem} & \textbf{Fix} \\ \midrule \endhead
+\bottomrule \endfoot
+Robots sometimes froze at a narrow entrance: the estimate was up to 12 cm wrong sideways, so the shield correctly refused to continue & Added lidar map matching. RMS error is now 5 mm \\
+The first accuracy test overstated the error by up to 7.5 cm & It compared the estimate with the true position one tick later. Both now refer to the same instant \\
+The first parallel check script skipped two test files without failing & Rewritten to fail if any file does not run \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item The robot must be told its starting pose. It cannot find itself from nothing.
+\item The floor plan is exact and racks are perfectly straight.
+\item \texttt{hardware\_\allowbreak{}template.\allowbreak{}py} is a template only.
+\item The shield looks along the driving direction. It cannot protect a stopped robot from being hit.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+./check.sh
+python -m experiments.localization\_accuracy      \# 40 seeds
+\end{Verbatim}
+
+\Needspace{16\baselineskip}\section{Viva questions}
+
+\textbf{Why is the shield separate from the planner?} Planning depends on messages, maps and complex code. The shield depends only on the robot's own lidar and one formula, so a planning bug cannot remove it.
+
+\textbf{Why use only half the gap?} Two robots driving at each other each need their full stopping distance. If both used the whole gap they would collide in the middle.

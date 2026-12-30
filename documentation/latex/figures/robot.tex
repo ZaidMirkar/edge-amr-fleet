@@ -1,0 +1,18 @@
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[box] (sense) {Sensors};
+  \node[box, right=of sense] (loc) {Position estimate\\(EKF)};
+  \node[box, below=of sense] (obs) {Obstacle\\detection};
+  \node[box, below=of loc] (mis) {Jobs, bids,\\battery};
+  \node[box, right=of loc] (nav) {Route planning and\\right-of-way};
+  \node[box, below=of nav] (radio) {Radio (UDP)};
+  \node[box, right=of nav] (track) {Path\\tracking};
+  \node[key, below=of track] (shield) {Safety shield};
+  \node[box, right=of shield] (wheel) {Wheels};
+  \draw[to] (sense) -- (loc); \draw[to] (sense) -- (obs);
+  \draw[to] (loc) -- (nav); \draw[to] (mis) -- (nav.south west);
+  \draw[both] (mis) -- (radio); \draw[both] (radio) -- (nav);
+  \draw[to] (nav) -- (track); \draw[to] (track) -- (shield); \draw[to] (shield) -- (wheel);
+  \draw[to] (obs.south) -- ++(0,-5mm) -| (shield.south);
+  \node[below=7mm of radio, box] (peer) {Other robots};
+  \draw[both] (radio) -- (peer);
+\end{tikzpicture}

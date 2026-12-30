@@ -1,0 +1,10 @@
+layout,size,storage,bays,connected,robots,jobs,time_s,contacts,near,deadlocks
+default,39 x 24,176,24,True,6,24/24,261,0,0,0
+large,57 x 34,408,35,True,6,24/24,314,0,0,0
+long-aisles,39 x 22,176,24,True,6,24/24,250,0,0,1
+narrow-lanes,37 x 21,176,22,True,6,24/24,267,0,0,3
+outbound-only,39 x 24,176,24,True,6,24/24,270,0,0,0
+short-aisles,39 x 28,176,24,True,6,24/24,276,0,0,0
+single-racks,37 x 24,256,22,True,6,24/24,253,0,0,1
+small,15 x 11,15,10,True,3,12/12,188,0,0,3
+wide-lanes,41 x 27,176,26,True,6,24/24,257,0,0,1

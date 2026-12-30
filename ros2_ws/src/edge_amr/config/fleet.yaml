@@ -1,0 +1,16 @@
+# One section per robot. Replace the example addresses.
+/R01/fleet_agent:
+  ros__parameters:
+    listen: "0.0.0.0:9101"
+    config: "/opt/edge-amr-fleet/configs/default.yaml"
+    peers: ["R02=192.168.10.12:9101", "R03=192.168.10.13:9101"]
+/R02/fleet_agent:
+  ros__parameters:
+    listen: "0.0.0.0:9101"
+    config: "/opt/edge-amr-fleet/configs/default.yaml"
+    peers: ["R01=192.168.10.11:9101", "R03=192.168.10.13:9101"]
+/R03/fleet_agent:
+  ros__parameters:
+    listen: "0.0.0.0:9101"
+    config: "/opt/edge-amr-fleet/configs/default.yaml"
+    peers: ["R01=192.168.10.11:9101", "R02=192.168.10.12:9101"]

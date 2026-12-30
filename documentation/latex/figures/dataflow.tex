@@ -1,0 +1,12 @@
+\begin{tikzpicture}[node distance=5mm and 9mm]
+  \node[box] (frame) {Sensor frame, 20\,Hz};
+  \node[box, below=of frame] (packets) {Received packets};
+  \node[box, right=of packets] (check) {Check format, key,\\age and order};
+  \node[key, right=of check] (step) {Robot agent\\step};
+  \draw[to] (frame) -| (step); \draw[to] (packets) -- (check); \draw[to] (check) -- (step);
+  \node[box, anchor=west] (o1) at ([xshift=12mm, yshift=20mm]step.east) {Speed command};
+  \foreach \n/\p/\t in {2/1/{STATE, 10\,Hz: pose, claims, acknowledgements}, 3/2/{INTENT, 2\,Hz: timed path for 15\,s},
+    4/3/{TASKS, 2\,Hz: job records and bids}, 5/4/{HAZARD: blocked cells}, 6/5/{REPORT: decisions, for observers}}
+    \node[box, anchor=north west] (o\n) at ([yshift=-2mm]o\p.south west) {\t};
+  \foreach \o in {o1, o2, o3, o4, o5, o6} \draw[to] (step.east) -- (\o.west);
+\end{tikzpicture}

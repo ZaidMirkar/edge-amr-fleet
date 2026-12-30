@@ -1,0 +1,8 @@
+\begin{tikzpicture}[node distance=6mm]
+  \node[box] (a) {Apply due\\faults};
+  \node[box, right=of a] (b) {Send noisy\\sensor frames};
+  \node[box, right=of b] (c) {Robots return\\speed commands};
+  \node[key, right=of c] (d) {Two physics steps of 25\,ms:\\move, check contacts, use energy};
+  \draw[to] (a) -- (b); \draw[to] (b) -- (c); \draw[to] (c) -- (d);
+  \draw[to] (d.south) -- ++(0,-4mm) -| node[pos=0.25, below, font=\scriptsize] {every 50\,ms} (a.south);
+\end{tikzpicture}

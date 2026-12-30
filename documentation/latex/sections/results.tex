@@ -1,0 +1,34 @@
+\textbf{\DataStatus.} \Pending
+
+\begin{table}[htbp]\centering\small\input{generated/comparisons}
+\caption{Total completion time with 10 robots, paired by seed. Wins: seeds on which the first method was faster}\end{table}
+
+\begin{table}[htbp]\centering\small\input{generated/sizes}
+\caption{Proposed method by fleet size, normal conditions. Negative: the proposed method was slower}\end{table}
+
+\begin{table}[htbp]\centering\small\resizebox{\linewidth}{!}{\input{generated/conditions}}
+\caption{Proposed method against stop-and-wait. Not finished: proposed / stop-and-wait}\end{table}
+
+\begin{table}[htbp]\centering\small\resizebox{\linewidth}{!}{\input{generated/metrics}}
+\caption{All measures with 10 robots, means per trial unless marked}\end{table}
+
+\begin{figure}[htbp]\centering\includegraphics[width=0.9\linewidth]{makespan-10.pdf}
+\caption{Total completion time with 10 robots}\end{figure}
+\begin{figure}[htbp]\centering\includegraphics[width=0.9\linewidth]{ablation.pdf}
+\caption{What each half of the method contributes}\end{figure}
+
+\textbf{Goal of 20\%.} It \TargetVerdict{} with 10 robots: the saving was \TotalPvsS{} (95\% interval \TotalPvsSCI).
+
+\textbf{Slow outliers.} The slowest trial took \SlowestA\,s with the auction alone, \SlowestS\,s with stop-and-wait and
+\SlowestP\,s with the proposed method. The medians are closer together: \MedianP{} against \MedianS\,s for stop-and-wait.
+
+\textbf{Safety.} \OurContacts{} contacts and \OurNear{} near misses in \OurTrials{} trials of the proposed method. The 95\% upper
+bound is \ContactBound{} contacts per robot-hour, under the simulator's assumptions.
+
+\begin{table}[htbp]\centering\small\input{generated/layouts}
+\caption{Proposed method in each warehouse layout, one run each. This shows where the fleet works and compares nothing}\end{table}
+
+\textbf{Fleet size.} The saving against stop-and-wait exists with 3, 5 and 10 robots. Against the central planner a difference was
+found only with 10 robots.
+
+\textbf{Learned policy.} \LearningText

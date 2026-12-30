@@ -1,0 +1,8 @@
+# Three rack blocks and 17 aisles, for up to 20 robots.
+extends: ../default.yaml
+warehouse:
+  aisles: 17
+  rack_blocks: 3
+  drop_stations: 9
+  chargers: 6
+  loading_stations: 6

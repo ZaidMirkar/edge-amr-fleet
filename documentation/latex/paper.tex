@@ -1,0 +1,309 @@
+% Research paper. Build with ./build.sh. Every measured result of the main evaluation comes from generated/.
+\documentclass[conference]{IEEEtran}
+\input{common}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\hyphenation{ware-house stop-and-wait}
+\begin{document}
+
+\title{Distributed Coordination of Warehouse Robots with Lossy Communication: Design and Simulation Study}
+\author{\IEEEauthorblockN{[Author name]}\IEEEauthorblockA{[Department, institution]\\{}[E-mail address]}}
+\maketitle
+
+\begin{abstract}
+Warehouse robots are commonly directed by a central fleet manager, which is a single point of failure. We present a fleet in
+which every robot plans, negotiates right-of-way and bids for jobs on its own computer, using only periodic UDP messages.
+Robots plan in space and time around each other's announced paths, claim cells before entering them, and keep a safety shield
+that needs no messages. Claims and acknowledgements are part of the periodic state message, so the next message repairs a lost
+one. We compare the method in simulation with stop-and-wait traffic rules, with each half of the method alone, and with a
+central prioritized planner, on identical seeds. With 10 robots, the largest fleet with 30 seeds, it needed \TotalPvsS{} less time than stop-and-wait (95\%
+interval \TotalPvsSCI) and \TotalPvsC{} less than the central planner (\TotalPvsCCI). Our goal of 20\% against stop-and-wait
+\TargetVerdict. There were \OurContacts{} contacts in \OurHours{} simulated robot-hours of the proposed method. No physical robot
+was used. \textbf{\DataStatus.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+multi-robot systems, autonomous mobile robots, distributed coordination, collision avoidance, task allocation
+\end{IEEEkeywords}
+
+\section{Introduction}
+Large warehouses move goods with fleets of mobile robots~\cite{wurman2008}. The usual design has a central server that assigns
+jobs and routes. It sees everything, but the fleet depends on that server and on constant contact with it.
+
+We ask what is gained or lost when the robots decide for themselves. Narrow aisles make this hard: two robots cannot pass each
+other in a 1\,m lane, so avoiding contact is not enough. Somebody must give way, and both robots must agree on who, over a radio
+that loses messages.
+
+This paper contributes:
+\begin{itemize}
+\item a right-of-way protocol that carries claims and acknowledgements inside a periodic state message, so that it needs no
+      retransmission logic (Section~\ref{sec:row});
+\item its combination with time-aware planning, a distributed auction, deadlock recovery and a shield that works without
+      communication (Section~\ref{sec:method});
+\item a paired evaluation that separates the effect of negotiation from that of allocation, and includes a central planner
+      (Sections~\ref{sec:setup} and~\ref{sec:results}).
+\end{itemize}
+The individual algorithms are known. The contribution is their combination and its measurement.
+
+\section{Related Work}
+\textbf{Path finding for many robots.} Multi-agent path finding has many variants~\cite{stern2019}. Optimal solutions become
+expensive as fleets grow, so practical systems often plan robots one after another, each around the reservations of those
+before it~\cite{silver2005,cap2015}. SIPP~\cite{phillips2011} makes such searches small by using free time intervals instead of
+time steps. Lifelong variants cover streams of pickup and delivery jobs~\cite{ma2017}.
+
+\textbf{Decentralized control.} Draganjac et al.~\cite{draganjac2016} control warehouse vehicles without a central traffic
+manager. Mannucci et al.~\cite{mannucci2019} give safety guarantees under unreliable communication, with a central coordinator.
+Our setting combines both conditions: no coordinator, and lost messages.
+
+\textbf{Reactive avoidance.} ORCA~\cite{vandenberg2011} lets robots choose collision-free velocities with little communication.
+It does not decide who goes first, which matters in narrow lanes (Section~\ref{sec:method}).
+
+\textbf{Allocation.} Consensus-based auctions~\cite{choi2009} let robots agree on assignments without a leader. We use a simpler
+greedy auction, and merge job records by a fixed rule in the spirit of replicated data types~\cite{shapiro2011}.
+
+\section{System Model}
+The warehouse of the main evaluation measures $39\times24$\,m, divided into 1\,m cells. It has 22 aisles, each one robot wide,
+joined by two-lane cross aisles. The map is generated from a few settings, and Section~\ref{sec:results} also uses eight other
+layouts. Robots are discs of radius 0.35\,m with differential drive, a top speed of 1.5\,m/s and braking of 1\,m/s$^2$. Each has
+odometry, a floor-marker reader, a lidar with 120 beams and 6\,m range, and a battery. All sensors are noisy.
+
+Robots broadcast over a radio that loses, delays and reorders messages. Losses may come in bursts, following the Gilbert--Elliott
+model~\cite{gilbert1960,elliott1963}. The network may split, and a robot may fail and stay silent. We assume that brakes work as
+modelled, that lidar sees an obstacle in range, that nothing drives into a stopped robot, and that no participant is malicious.
+
+\textbf{People} can walk through the simulated hall. They are discs of radius 0.25\,m that find their way around racks, obstacles,
+robots and each other. They look out for robots: nobody steps into the stretch that a moving robot needs to stop. This is an
+assumption about people, not a property of the robots, and without it contacts occur (Section~\ref{sec:results}). The main
+evaluation contains no people.
+
+\section{Method}\label{sec:method}
+\begin{figure}[t]\centering\resizebox{\columnwidth}{!}{\input{figures/robot}}
+\caption{Software of one robot. All robots run the same program. The safety shield has the last word and uses no messages.}
+\label{fig:robot}\end{figure}
+Fig.~\ref{fig:robot} shows the software of one robot. Three layers prevent contact: planning around others in time, claiming
+cells before entering, and the shield. Only the first two need communication.
+
+\subsection{Messages}
+Each robot sends its pose, claims and acknowledgements ten times a second (STATE). Twice a second it sends its timed path for the
+next 15\,s (INTENT) and its job records and bids (TASKS). Each packet repeats the current state in full, so nothing is
+retransmitted. A robot that has been silent for 1\,s is \emph{suspect}, and after 3\,s \emph{lost}.
+
+\subsection{Position}
+An extended Kalman filter combines odometry, floor markers and the match of lidar beams with the known racks. Over 40 seeds
+without traffic, the root-mean-square position error was 4.9\,mm and the largest 36\,mm.
+
+\subsection{Planning in space and time}
+SIPP~\cite{phillips2011} searches over pairs of a cell and a free time interval. Occupied intervals come from the announced
+paths. Distances to the goal come from D*~Lite~\cite{koenig2002}, which repairs them when a cell becomes blocked. A robot respects
+the whole path of a peer with a stronger claim. For a weaker peer it respects only what that peer can no longer change, because
+the weaker one will plan around it. It takes a new route only if this saves more than 2\,s, which prevents oscillation. Crowded
+aisles cost more, by a factor $1+(u/c)^2$ for $u$ announced users and capacity $c$.
+
+\subsection{Right-of-way}\label{sec:row}
+A robot claims the next cells of its path, at least as far as it needs to stop. An aisle is claimed as a whole with a direction,
+so robots may follow each other but not meet. A claim has a score, the cost of giving way:
+\begin{equation}
+s = 10\,\bigl(5u + w + \min(d,30)\bigr),
+\end{equation}
+with urgency level $u$, waiting time $w$ and detour $d$ in seconds. Ties go to the first ID. Since $w$ grows, a waiting robot
+eventually comes first.
+
+Every STATE message lists, for each peer, the number of the newest claim that the sender has processed. Robot $i$ takes a cell
+when every peer that is not lost
+\begin{enumerate}
+\item has processed the claim of $i$, and
+\item shows in that same message neither a hold nor a stronger claim on the cell.
+\end{enumerate}
+
+\emph{Why two robots in contact cannot both hold a cell.} Suppose $i$ takes the cell. Then each peer $j$ had processed the claim of
+$i$ while neither holding the cell nor having a stronger claim. If $j$ claims it later, $j$ needs an acknowledgement that $i$
+sends after processing that claim. The same message shows that $i$ holds the cell. Losing any of these messages only delays the
+decision. This follows the idea of Ricart and Agrawala~\cite{ricart1981}, without separate request and reply messages.
+
+The argument fails for a peer that is written off as lost, because mutual exclusion cannot be both safe and always available when a
+network splits. In that case robots slow down (0.8\,m/s near a possible silent robot, 0.5\,m/s if nobody can be heard) and rely
+on the shield.
+
+\subsection{Deadlock}
+Robots publish whom they are waiting for. Each builds the wait-for graph~\cite{coffman1971} and looks for a cycle through itself. If
+a cycle lasts 1\,s, the member with the weakest claim backs away to a free cell in a wide lane, waits 3\,s and tries again. All
+members apply the same rule to the same data. This is a heuristic. We do not prove that every deadlock is resolved.
+
+\subsection{Safety shield}
+With reaction time $t_r=0.15$\,s and braking $a$, the stopping distance is
+\begin{equation}
+d(v) = v\,t_r + v^2/(2a).
+\end{equation}
+The shield limits $v$ so that $d(v)$ fits into the free distance seen by the lidar. It can only slow the robot down.
+
+\subsection{Jobs and energy}
+Every robot keeps a record of every job. When two versions differ, physical progress wins, then the higher epoch, then an assignment
+over an offer, then the lower bid, then the first ID. The result does not depend on the order of arrival, so records agree again
+after a network split. A bid is the expected delivery time. A robot claims a job only if it hears no lower bid and its battery
+covers the job, the way to a charger and a 12\% reserve. Jobs of a lost robot are offered again. A load on a failed robot is
+reported as stranded, since software cannot move it.
+
+\subsection{What was tried and not used}
+ORCA brought 2, 4 and 8 robots across an open floor. With 12 robots in a circle, and with 2 robots head-on in a 1\,m aisle, none
+arrived within 60\,s. We therefore use claims everywhere. Guiding SIPP with D*~Lite did not make searches smaller on an
+unobstructed map. We keep D*~Lite for blocked cells.
+
+\subsection{Optional learned priorities}
+A policy with seven weights may adjust claim scores and two planning weights. It cannot bypass the protocol, the planner's checks
+or the shield. The cross-entropy method~\cite{rubinstein1999} searches the weights on separate seeds. It is switched off in all
+other experiments. \LearningText
+
+\section{Experimental Setup}\label{sec:setup}
+\textbf{Methods.} Table~\ref{tab:methods} lists them. All use the same body, sensors, claims on cells and shield. The central
+planner knows the reported state of all robots and plans them one after another against shared reservations. It is one reasonable
+central system, not the best possible one.
+
+\begin{table}[t]\caption{Compared methods}\label{tab:methods}\centering\footnotesize
+\begin{tabular}{lll}\toprule
+Method & Traffic & Jobs \\\midrule
+Proposed & Negotiation & Auction \\
+Negotiation only & Negotiation & Nearest idle robot \\
+Auction only & Stop-and-wait & Auction \\
+Stop-and-wait & Stop-and-wait, A*~\cite{hart1968} & Nearest idle robot \\
+Central planner & Central, prioritized & Central, greedy \\\bottomrule
+\end{tabular}\end{table}
+
+\textbf{Trials.} Each trial has six jobs per robot, all announced in the first seconds. Message loss is 1\% unless stated. For a
+given seed, all methods get the same starts, jobs and faults. The plan has 30 seeds per method for 3, 5 and 10 robots, 10 seeds
+per disturbance, and 8 seeds with 20 robots. A trial that takes longer than 1,200 simulated seconds counts as not finished and
+enters with 1,200\,s.
+
+\textbf{Statistics.} We report the mean of the per-seed savings with a 95\% bootstrap interval, and a two-sided Wilcoxon
+signed-rank test. The $p$ values are not corrected for the number of comparisons. The main measure is the time until the last
+delivery. The methods, measures and the 20\% goal were fixed before any result existed.
+
+\textbf{Tuning.} Settings were chosen on seeds from 101, which the evaluation does not use. The proposed method got more tuning than
+stop-and-wait. The central planner was improved over several versions.
+
+\textbf{Status.} \DataStatus. \Pending{} Trials enter the data when they finish. While the run is incomplete, trials still in
+progress are missing, and these tend to be slow ones.
+
+\section{Results}\label{sec:results}
+\begin{figure*}[t]\centering
+\begin{minipage}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{makespan-10.pdf}\end{minipage}\hfill
+\begin{minipage}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{ablation.pdf}\end{minipage}
+\caption{Results with 10 robots. \DataStatus.}\label{fig:main}\end{figure*}
+
+\begin{table*}[t]\caption{Total completion time with 10 robots, paired by seed. Wins: seeds on which the first method was faster}
+\label{tab:main}\centering\footnotesize\input{generated/comparisons}\end{table*}
+
+\begin{table*}[t]\caption{All measures with 10 robots (means per trial unless marked; not paired, so they can differ slightly from
+Table~\ref{tab:main})}\label{tab:metrics}\centering\footnotesize\input{generated/metrics}\end{table*}
+
+\begin{table}[t]\caption{Proposed method by fleet size, normal conditions. Negative: the proposed method was slower}
+\label{tab:sizes}\centering\resizebox{\columnwidth}{!}{\input{generated/sizes}}\end{table}
+
+\begin{table}[t]\caption{Proposed method in other layouts, one run each}
+\label{tab:layouts}\centering\resizebox{\columnwidth}{!}{\input{generated/layouts}}\end{table}
+
+\begin{table}[t]\caption{Proposed method against stop-and-wait by condition. Not finished: proposed / stop-and-wait}
+\label{tab:conditions}\centering\resizebox{\columnwidth}{!}{\input{generated/conditions}}\end{table}
+
+\textbf{Completion time.} With 10 robots the proposed method needed \TotalPvsS{} less time than stop-and-wait (95\% interval
+\TotalPvsSCI, $p$ \TotalPvsSp, faster on \TotalPvsSWins{} of \TotalPvsSPairs{} seeds). The goal of 20\% \TargetVerdict. The mean
+time per job fell by \MeanPvsS{} (\MeanPvsSCI). Fig.~\ref{fig:main} and Table~\ref{tab:main} show all comparisons.
+
+\textbf{Each half alone.} Compared with stop-and-wait, negotiation alone changed the time by \TotalNvsS{} (\TotalNvsSCI) and the
+auction alone by \TotalAvsS{} (\TotalAvsSCI), where positive numbers mean less time.
+Where an interval includes zero, no effect was detected.
+
+\textbf{Slow outliers.} The medians in Table~\ref{tab:metrics} are closer together than the means. The slowest trial took
+\SlowestA\,s with the auction alone and \SlowestS\,s with stop-and-wait, against \SlowestP\,s with the proposed method. In
+development runs with 20 robots, the same behaviour came from opposing streams that kept rerouting around each other in a cross
+aisle. Part of the mean advantage therefore comes from avoiding rare, very slow runs.
+
+\textbf{Central planner.} The proposed method needed \TotalPvsC{} less time than the central planner (\TotalPvsCCI) and sent
+\RateP{} instead of \RateC\,kbit/s per robot. A stronger central planner could reverse this. We conclude only that this fleet did
+not need a center to match a reasonable one.
+
+\textbf{Fleet size.} Table~\ref{tab:sizes} compares 3, 5 and 10 robots. The saving against stop-and-wait exists at every size. Against
+the central planner a difference was found only with 10 robots. With 3 and 5 robots the intervals include zero.
+
+\textbf{Safety.} The proposed method had \OurContacts{} contacts with robots or racks and \OurNear{} near misses in \OurTrials{}
+trials, or \OurHours{} robot-hours. With no contact observed, the rule of three bounds the rate at \ContactBound{} per
+robot-hour (95\%), under the simulator's assumptions. Over all methods there were \AllContacts{} contacts, and two robots in
+contact by radio never held the same cell (\DoubleHolds{} cases).
+
+\textbf{Other conditions.} Table~\ref{tab:conditions} lists the conditions with at least five pairs so far.
+Section~\ref{sec:setup} names the missing ones.
+
+\textbf{Other layouts.} Table~\ref{tab:layouts} shows one run in each of nine halls, from a small one with three aisles to one of
+57\,m, and one in which every lane is a single robot wide. In all nine halls every job was delivered without contact. With one run
+each, this shows where the fleet works. It does not compare layouts or methods.
+
+\textbf{People.} Separate runs had 8 people on random ways among 6 working robots. When people only noticed robots within half a
+metre, 4 contacts occurred in 3 runs of 75\,s, mostly when somebody left an aisle in front of a passing robot. With people who
+watch for approaching robots there were no contacts in 16 runs of 60 to 120\,s.
+
+\section{Discussion and Limitations}
+\textbf{Simulation only.} Sensors, wheels, radio and people are models. Real robots are likely to do worse, and nothing here is a safety
+certification.
+
+\textbf{A fault that the evaluation did not show.} During interactive tests, one robot touched a rack after it had probably been
+restarted between two cell centres. It assumed that it stood on its line and cut a corner. We reproduced the resulting stall in a
+test and corrected the software: a robot off its line now returns to the cell centre first. No evaluation scenario restarts a
+robot, and re-run evaluation trials gave identical results with the corrected software. The case shows that zero contacts in a
+fixed set of scenarios is limited evidence.
+
+\textbf{Baselines.} Stop-and-wait got less tuning. Better rerouting rules might avoid its slow outliers.
+
+\textbf{People.} The shield cannot prevent contact with somebody who steps out from behind a rack closer than the stopping distance,
+1.35\,m at full speed. Driving slower past blind corners would shift this duty from people to robots. We have not built or
+measured that.
+
+\textbf{One map for the comparison.} The gains probably depend on the layout. On this map much of a robot's time goes into turning, which no
+coordination method removes.
+
+\textbf{Scaling.} Every robot informs every other, so total traffic grows with the square of the fleet size.
+
+\section{Conclusion}
+Robots that negotiate right-of-way and bid for jobs directly can run a simulated warehouse without a central controller. With 10
+robots this took \TotalPvsS{} less time than stop-and-wait and did not lose to our central planner. The goal of 20\%
+\TargetVerdict. Next steps are comparisons on other maps, slower driving past blind corners, a stronger central planner, messages only to nearby robots, and tests on real robots.
+
+\section*{Reproducibility}
+One command reruns the evaluation and continues it after a stop. Another two regenerate every table, chart and number from the raw
+trials. Seeds are fixed, and repeated runs on the same machine are identical.
+
+\begin{thebibliography}{00}
+\bibitem{wurman2008} P. R. Wurman, R. D'Andrea, and M. Mountz, ``Coordinating hundreds of cooperative, autonomous vehicles in
+warehouses,'' \emph{AI Magazine}, vol. 29, no. 1, 2008.
+\bibitem{stern2019} R. Stern et al., ``Multi-agent pathfinding: Definitions, variants, and benchmarks,'' in \emph{Proc. Symp.
+Combinatorial Search (SoCS)}, 2019, pp. 151--158.
+\bibitem{silver2005} D. Silver, ``Cooperative pathfinding,'' in \emph{Proc. AIIDE}, 2005, pp. 23--28.
+\bibitem{cap2015} M. \v{C}\'ap, P. Nov\'ak, A. Kleiner, and M. Seleck\'y, ``Prioritized planning algorithms for trajectory
+coordination of multiple mobile robots,'' \emph{IEEE Trans. Autom. Sci. Eng.}, vol. 12, no. 3, pp. 835--849, 2015.
+\bibitem{phillips2011} M. Phillips and M. Likhachev, ``SIPP: Safe interval path planning for dynamic environments,'' in
+\emph{Proc. IEEE ICRA}, 2011, pp. 5628--5635.
+\bibitem{ma2017} H. Ma, J. Li, T. K. S. Kumar, and S. Koenig, ``Lifelong multi-agent path finding for online pickup and delivery
+tasks,'' in \emph{Proc. AAMAS}, 2017, pp. 837--845.
+\bibitem{draganjac2016} I. Draganjac, D. Mikli\'c, Z. Kova\v{c}i\'c, G. Vasiljevi\'c, and S. Bogdan, ``Decentralized control of
+multi-AGV systems in autonomous warehousing applications,'' \emph{IEEE Trans. Autom. Sci. Eng.}, vol. 13, no. 4, 2016.
+\bibitem{mannucci2019} A. Mannucci, L. Pallottino, and F. Pecora, ``Provably safe multi-robot coordination with unreliable
+communication,'' \emph{IEEE Robot. Autom. Lett.}, vol. 4, pp. 3232--3239, 2019.
+\bibitem{vandenberg2011} J. van den Berg, S. J. Guy, M. Lin, and D. Manocha, ``Reciprocal $n$-body collision avoidance,'' in
+\emph{Robotics Research}. Springer, 2011, pp. 3--19.
+\bibitem{choi2009} H.-L. Choi, L. Brunet, and J. P. How, ``Consensus-based decentralized auctions for robust task allocation,''
+\emph{IEEE Trans. Robot.}, vol. 25, no. 4, pp. 912--926, 2009.
+\bibitem{shapiro2011} M. Shapiro, N. Pregui\c{c}a, C. Baquero, and M. Zawirski, ``Conflict-free replicated data types,'' in
+\emph{Proc. SSS}, 2011, pp. 386--400.
+\bibitem{gilbert1960} E. N. Gilbert, ``Capacity of a burst-noise channel,'' \emph{Bell Syst. Tech. J.}, vol. 39, no. 5,
+pp. 1253--1265, 1960.
+\bibitem{elliott1963} E. O. Elliott, ``Estimates of error rates for codes on burst-noise channels,'' \emph{Bell Syst. Tech. J.},
+vol. 42, no. 5, pp. 1977--1997, 1963.
+\bibitem{koenig2002} S. Koenig and M. Likhachev, ``D* Lite,'' in \emph{Proc. AAAI}, 2002, pp. 476--483.
+\bibitem{ricart1981} G. Ricart and A. K. Agrawala, ``An optimal algorithm for mutual exclusion in computer networks,''
+\emph{Commun. ACM}, vol. 24, no. 1, pp. 9--17, 1981.
+\bibitem{coffman1971} E. G. Coffman, M. J. Elphick, and A. Shoshani, ``System deadlocks,'' \emph{ACM Comput. Surv.}, vol. 3, no. 2,
+pp. 67--78, 1971.
+\bibitem{rubinstein1999} R. Rubinstein, ``The cross-entropy method for combinatorial and continuous optimization,''
+\emph{Methodol. Comput. Appl. Probab.}, vol. 1, pp. 127--190, 1999.
+\bibitem{hart1968} P. E. Hart, N. J. Nilsson, and B. Raphael, ``A formal basis for the heuristic determination of minimum cost
+paths,'' \emph{IEEE Trans. Syst. Sci. Cybern.}, vol. 4, no. 2, pp. 100--107, 1968.
+\end{thebibliography}
+\end{document}

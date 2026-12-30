@@ -1,0 +1,11 @@
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[box] (a) {Sensor frame};
+  \node[box, right=of a] (b) {Predict pose\\from odometry};
+  \node[box, right=of b] (c) {Correct with\\floor marker};
+  \node[box, right=of c] (d) {Correct with lidar\\and floor plan};
+  \node[box, below=of d] (e) {Find foreign\\objects};
+  \node[box, left=of e] (f) {Path tracker\\proposes $v,\omega$};
+  \node[key, left=of f] (g) {Safety shield\\limits $v$};
+  \node[box, left=of g] (h) {Command};
+  \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f, f/g, g/h} \draw[to] (\x) -- (\y);
+\end{tikzpicture}

@@ -1,0 +1,116 @@
+\chapter{Phase 7: Task Allocation and Traffic Management}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+Robots decide among themselves who does which job. A job source announces jobs, as a warehouse system would, but never says who should do them. Crowded aisles make a job less attractive and a route more expensive.
+
+\Needspace{16\baselineskip}\section{Shared job records without a master copy}
+
+Every robot keeps a record of every job and repeats records to the others, 16 per message. When two versions differ, one rule picks the winner:
+
+\begin{enumerate}
+\item Physical facts beat plans: \emph{done}, then \emph{stranded}, then \emph{carried}.
+\item Otherwise the higher epoch wins. The epoch rises each time a job is put back on offer.
+\item Then an assignment beats an offer, then the lower bid, then the first robot ID.
+\end{enumerate}
+
+The result does not depend on the order in which versions arrive or how often. So after a partition heals, all robots reach the same record. A randomized test checks this.
+
+Times are sent relative to \textquotedbl{}now\textquotedbl{}, so robots need no common clock.
+
+\Needspace{16\baselineskip}\section{The auction}
+
+Every 0.25 s, each robot that can take another job
+
+\begin{enumerate}
+\item drops jobs its battery cannot cover (Phase 8),
+\item estimates for each open job when it would have delivered it. This is its \textbf{bid}:
+\end{enumerate}
+
+   \texttt{time until free + drive to pickup + load + drive to drop + unload + crowding},
+
+\begin{enumerate}
+\item broadcasts its 10 best bids,
+\item claims a job only if no robot it can hear bid less.
+\end{enumerate}
+
+Among the jobs it may claim, it prefers
+
+\begin{Verbatim}[commandchars=\\\{\}]
+rank = time to pickup \ensuremath{-} 0.05 \ensuremath{\cdot} age \ensuremath{-} 0.5 \ensuremath{\cdot} expected lateness        (lowest first)
+\end{Verbatim}
+
+so old and urgent jobs move forward. A robot that is delivering may already win its next job.
+
+Robots that cannot hear each other may claim the same job. The merge rule settles that when they meet again: the loser drops the job. If both have already driven to the pickup, only one finds the load there.
+
+\textbf{Baseline rule (B0, P\ensuremath{-}).} Oldest job first, each to the nearest idle robot. Everyone can compute this from the announced positions.
+
+\Needspace{16\baselineskip}\section{Traffic management}
+
+Each robot counts how many peers have announced to use an aisle within 15 s:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+factor = 1 + (users / capacity)\ensuremath{^2}        capacity = aisle cells / 4
+\end{Verbatim}
+
+The factor raises planned driving time in that aisle and slightly raises the bid for a job there. Nobody assigns lanes.
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.392\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.608\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}task\_\allowbreak{}allocation/\allowbreak{}tasks.\allowbreak{}py} & \texttt{Task}, \texttt{Status}, \texttt{merge}, \texttt{TaskBook} (records, choice of what to repeat), \texttt{pack} and \texttt{unpack} \\
+\texttt{backend/\allowbreak{}task\_\allowbreak{}allocation/\allowbreak{}auction.\allowbreak{}py} & \texttt{pick\_\allowbreak{}task} for the auction and \texttt{nearest\_\allowbreak{}idle} for the baseline. Pure functions \\
+\texttt{backend/\allowbreak{}task\_\allowbreak{}allocation/\allowbreak{}source.\allowbreak{}py} & Announces jobs for 5 s; afterwards robots pass them on \\
+\texttt{backend/\allowbreak{}task\_\allowbreak{}allocation/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package description only \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}mission.\allowbreak{}py} & What the robot is doing: idle, to pickup, picking, to drop, dropping, to charger, charging, to parking. Gives the navigator a goal and never steers \\
+\texttt{backend/\allowbreak{}planning/\allowbreak{}fields.\allowbreak{}py} & Travel time from every cell to a goal, cached, so that bidding is cheap \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}agent.\allowbreak{}py} (changed) & Sends and receives TASKS messages; \texttt{scripted} flag keeps the mission out of tests that set destinations by hand \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}navigator.\allowbreak{}py} (changed) & \texttt{crowding()} \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}decision\_\allowbreak{}log.\allowbreak{}py} (changed) & Rules for won, yielded, reopened, stranded and unreachable jobs \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}methods.\allowbreak{}py} & The method names P, P\ensuremath{-}, B0+, B0 and B1, and what each switches off \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}config.\allowbreak{}py}, \texttt{configs/\allowbreak{}default.\allowbreak{}yaml} (changed) & \texttt{tasks} section \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}workload.\allowbreak{}py} & Random jobs from a seed \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}fleet.\allowbreak{}py} (changed) & Job source, delivered loads, robot failures and restarts \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}tasks.\allowbreak{}py} & Merge rule, auction, deliveries, partition, failure, battery \\
+\texttt{experiments/\allowbreak{}trial.\allowbreak{}py} & One trial and its metrics \\
+\texttt{experiments/\allowbreak{}tune.\allowbreak{}py} & Compares settings on seeds from 101 \\
+\texttt{experiments/\allowbreak{}ideal.\allowbreak{}py} & Time without any traffic, for orientation \\
+\texttt{experiments/\allowbreak{}parallel.\allowbreak{}py} & Spreads trials over processor cores \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Problems found and fixed}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.553\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.447\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Problem} & \textbf{Fix} \\ \midrule \endhead
+\bottomrule \endfoot
+A robot thought it had arrived because it was still at its \emph{previous} goal, and tried to load there & \textquotedbl{}Arrived\textquotedbl{} now also compares the goal with the present destination \\
+An emergency stop during loading was reported as a missing load & Attempts are counted instead of time, and the mission is frozen during a stop \\
+The two-holder collision described in Phase 6 & See there \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Tuning, and what did not help}
+
+Settings were chosen on seeds 101 to 106 only. Tried \textbf{without} a clear gain, so left out or at their old values: claiming four cells ahead, other lateness weights, a lower threshold for switching routes, a weaker keep-right preference, stronger crowding in bids, and doing long jobs first. Numbers are in the evidence log (E7.x).
+
+The remaining loss is mostly physical. With 10 robots, each robot spent about 57 s turning, 17 to 25 s being refused a cell, and 38 to 53 s with no jobs left at the end.
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item The auction is greedy. It does not find the best overall assignment.
+\item During a partition two robots can drive to the same job, which wastes a trip.
+\item A job is lost only if every robot that knows of it fails.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+pytest tests/test\_tasks.py
+python -m experiments.tune --seeds 3 --baseline
+python -m experiments.ideal
+\end{Verbatim}

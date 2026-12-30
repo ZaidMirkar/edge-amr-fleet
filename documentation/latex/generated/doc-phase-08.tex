@@ -1,0 +1,81 @@
+\chapter{Phase 8: Battery Management and Fleet Failure Recovery}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+Robots only accept jobs they have the energy for, share chargers without a scheduler, and take over the work of robots that fail.
+
+\Needspace{16\baselineskip}\section{Energy check before a job}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+E\_now \ensuremath{-} E(finish current job) \ensuremath{-} E(to pickup) \ensuremath{-} E(to drop, loaded) \ensuremath{-} E(to charger) \ensuremath{\geq} 12\% of capacity
+\end{Verbatim}
+
+The estimate assumes top speed throughout plus one acceleration every 10 s. A test confirms that it is on the safe side of the simulator's real consumption.
+
+\Needspace{16\baselineskip}\section{Charging}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.462\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.538\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Level} & \textbf{Behaviour} \\ \midrule \endhead
+\bottomrule \endfoot
+Below 25\% when idle, or no open job is affordable & Drive to a charger \\
+Safe trip to a charger in danger (6\% reserve) & Give back unstarted jobs and go at once. A loaded robot delivers first, since that energy was already set aside \\
+60\%, others waiting & Leave \\
+90\% & Leave \\
+\end{longtable}}
+
+\textbf{Sharing chargers.} Each robot broadcasts the charger it wants and its battery level \emph{when it set off}. The lowest level goes first. A robot that finds no charger free waits in its own parking bay, not in a lane.
+
+\Needspace{16\baselineskip}\section{When a robot fails}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.419\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.581\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Time after the last message} & \textbf{What the others do} \\ \midrule \endhead
+\bottomrule \endfoot
+1 s & Mark it SUSPECT \\
+3 s & Mark it LOST and treat its last position as blocked \\
+10 s (7 s lease) & Put its \textbf{unstarted} jobs back on offer, with a new epoch \\
+\end{longtable}}
+
+A load that is \textbf{on} the failed robot cannot be taken over by software. It is reported as \emph{stranded} and a person has to help. The system never counts it as delivered.
+
+If the robot was only out of contact, it keeps working. When contact returns, the merge rule decides. If it restarts with a load on board, it recognizes the load and finishes the delivery.
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.419\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.581\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}battery\_\allowbreak{}management/\allowbreak{}energy.\allowbreak{}py} & \texttt{EnergyModel}: trip energy and the check above \\
+\texttt{backend/\allowbreak{}battery\_\allowbreak{}management/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package description only \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}mission.\allowbreak{}py} & \texttt{\_\allowbreak{}affordable}, \texttt{\_\allowbreak{}emergency}, \texttt{\_\allowbreak{}choose\_\allowbreak{}charger}, \texttt{\_\allowbreak{}watch\_\allowbreak{}lost\_\allowbreak{}owners}, \texttt{\_\allowbreak{}sync\_\allowbreak{}with\_\allowbreak{}records} \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}world.\allowbreak{}py}, \texttt{physics.\allowbreak{}py} (Phase 2) & Real consumption and charging, with a slower rate when nearly full \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}faults.\allowbreak{}py} (Phases 2 and 4) & \texttt{fail\_\allowbreak{}robot}, \texttt{recover\_\allowbreak{}robot} \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}tasks.\allowbreak{}py} & Takeover, stranded load, energy estimate, charging, long shift \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Problems found and fixed}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.586\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.414\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Problem} & \textbf{Fix} \\ \midrule \endhead
+\bottomrule \endfoot
+Two robots kept swapping chargers on the way, because their levels changed & The level is fixed when the trip starts \\
+A robot starting with a low battery crashed, as it had no position yet & The mission waits for the navigator \\
+A failure and restart within one control step went unnoticed & The fleet runner tracks failures explicitly \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item The battery is 60 Wh so that charging matters in short runs. Energy figures must not be compared with real robots.
+\item Battery ageing and temperature are not modelled.
+\item Charger sharing is a priority rule, not an optimal schedule.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+pytest tests/test\_tasks.py -k \textquotedbl{}battery or batteries or energy or empty or failed\textquotedbl{}
+\end{Verbatim}

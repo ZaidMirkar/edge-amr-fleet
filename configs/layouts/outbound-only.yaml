@@ -1,0 +1,5 @@
+# No loading stations: goods only leave the hall.
+extends: ../default.yaml
+warehouse:
+  loading_stations: 0
+  drop_stations: 10

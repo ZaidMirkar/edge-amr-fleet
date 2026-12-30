@@ -1,0 +1,15 @@
+\begin{tikzpicture}[node distance=9mm and 12mm]
+  \node[key] (r1) {Robot 1\\process};
+  \node[key, right=of r1] (r2) {Robot 2\\process};
+  \node[key, right=of r2] (r3) {Robot $N$\\process};
+  \node[box, below=of r2] (world) {Simulated warehouse:\\physics, sensors, faults};
+  \node[box, above=of r2] (gate) {Gateway\\(observes only)};
+  \node[box, right=of gate] (dash) {Dashboard};
+  \node[box, left=of gate] (jobs) {Job source\\(announces only)};
+  \draw[both] (r1) -- node[above, font=\scriptsize] {UDP} (r2);
+  \draw[both] (r2) -- node[above, font=\scriptsize] {UDP} (r3);
+  \draw[both] (r1) to[bend left=22] (r3);
+  \foreach \r in {r1, r2, r3} \draw[both] (\r) -- (world);
+  \foreach \r in {r1, r2, r3} \draw[to, dashed] (\r) -- (gate);
+  \draw[both] (gate) -- (dash); \draw[to] (jobs) -- (r1);
+\end{tikzpicture}

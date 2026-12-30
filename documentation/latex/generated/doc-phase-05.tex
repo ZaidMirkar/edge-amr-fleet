@@ -1,0 +1,75 @@
+\chapter{Phase 5: Multi-Agent Path Planning}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+Three planners sharing one travel-time model, each checked against an independent reference. They are connected to the robots in Phase 6, because following a timed plan safely also needs right-of-way.
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.352\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.648\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}planning/\allowbreak{}costs.\allowbreak{}py} & \texttt{CostModel}: seconds per cell, per 90-degree turn and per U-turn, plus soft penalties for wrong-way driving and crowded zones. \texttt{LaneRules} derives the keep-right convention from the map \\
+\texttt{backend/\allowbreak{}planning/\allowbreak{}astar.\allowbreak{}py} & A* over (cell, heading). Heading matters because turning takes as long as driving four cells \\
+\texttt{backend/\allowbreak{}planning/\allowbreak{}dstar\_\allowbreak{}lite.\allowbreak{}py} & Distances to the goal, repaired when cells are blocked or freed and when the robot moves \\
+\texttt{backend/\allowbreak{}planning/\allowbreak{}reservations.\allowbreak{}py} & Which peer is expected in which cell and when. Converts that into free time gaps \\
+\texttt{backend/\allowbreak{}planning/\allowbreak{}sipp.\allowbreak{}py} & \texttt{sipp} finds the cheapest timed path around reservations. \texttt{schedule} computes the timing of a fixed path \\
+\texttt{backend/\allowbreak{}planning/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package description only \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}config.\allowbreak{}py}, \texttt{configs/\allowbreak{}default.\allowbreak{}yaml} (changed) & \texttt{planning} section with calibrated times \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}planning.\allowbreak{}py} & 11 tests, mostly comparisons with slow but obviously correct reference searches \\
+\texttt{experiments/\allowbreak{}motion\_\allowbreak{}times.\allowbreak{}py} & Measures 200 drives and fits the travel-time model \\
+\texttt{experiments/\allowbreak{}planner\_\allowbreak{}speed.\allowbreak{}py} & Computing time and number of expanded states per planner \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{The algorithms}
+
+\textbf{A\textbackslash{}}* expands the state with the lowest \texttt{f =\allowbreak{} g + h}: cost so far plus an estimate of the rest. The estimate is Manhattan distance times seconds per cell. It never exceeds the true cost, so the first path to reach the goal is optimal.
+
+\textbf{D\textbackslash{}* Lite} searches from the goal back to the robot. Each cell keeps two values: \texttt{g}, its last accepted distance, and
+
+\texttt{rhs}, the best distance its neighbours currently offer. When a cell is blocked, only cells where the two disagree are processed again.
+
+\textbf{SIPP} is A* with time. For each cell it computes the gaps between other robots' reservations. Its state is (cell, heading, gap), because within one gap an earlier arrival is never worse. Waiting is not a separate action: it appears whenever the robot must wait for the next gap to open.
+
+\emph{Why robots cannot swap places:} a move holds both the old and the new cell until arrival. Two robots swapping would each need a cell the other still holds.
+
+\Needspace{16\baselineskip}\section{Complexity and trade-offs}
+
+V is the number of free cells, E the moves between them, and I the number of (cell, gap) pairs.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.129\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.288\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.246\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.337\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Planner} & \textbf{Worst case} & \textbf{Good at} & \textbf{Weak at} \\ \midrule \endhead
+\bottomrule \endfoot
+A* & O(E log V) & Simple and optimal alone & Ignores other robots \\
+D* Lite & O(E log V) per change, usually far less & Small map changes & More bookkeeping \\
+SIPP & about O(I log I) expansions, up to 4 headings each & Avoiding conflicts before they happen & Only as good as peers' messages. Planning one robot after another is neither optimal nor complete for the fleet \\
+\end{longtable}}
+
+Measured times and search effort are E5.3 to E5.5 in the evidence log. \textbf{D\textbackslash{}* Lite's distances did not speed SIPP up on a clear map.} Manhattan distance is already nearly exact there. D* Lite is kept for blocked aisles and unreachable goals.
+
+\Needspace{16\baselineskip}\section{Calibration}
+
+Planned times must match reality, or reservations are useless. 200 simulated drives gave 0.672 s per cell, 2.670 s per corner and 1.649 s for starting and stopping. The config uses 0.67 and 2.7.
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item A turn has a fixed time regardless of speed. The fit error is 0.17 s RMS, covered by safety margins on reservations.
+\item \texttt{schedule} is greedy: it may report a fixed path as impossible although waiting earlier would have worked.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+pytest tests/test\_planning.py
+python -m experiments.motion\_times
+python -m experiments.planner\_speed
+\end{Verbatim}
+
+\Needspace{16\baselineskip}\section{Viva questions}
+
+\textbf{Why SIPP and not a grid with time steps?} Robots accelerate and turn, so moves do not fit equal time steps. SIPP uses continuous time and still has few states.
+
+\textbf{Why not an optimal multi-robot planner such as Conflict-Based Search?} It needs one place that knows every robot's goal, and its worst case grows exponentially with the number of conflicts. That contradicts decentralization.

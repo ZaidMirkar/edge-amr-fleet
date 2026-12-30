@@ -1,0 +1,6 @@
+case,share_arrived,seconds,smallest_gap_m
+"open floor, 2 robots swap sides",1.0,8.399999999999984,0.0027767728048826434
+"open floor, 4 robots swap sides",1.0,10.85000000000002,0.00033476642149821156
+"open floor, 8 robots swap sides",1.0,19.700000000000145,2.609024107869118e-14
+"open floor, 12 robots swap sides",0.0,60.049999999998725,2.1094237467877974e-15
+"1 m aisle, 2 robots head-on",0.0,60.049999999998725,6.45261621912141e-13

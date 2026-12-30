@@ -1,0 +1,5 @@
+# Cross aisles and side lanes of 3 cells, so robots can overtake.
+extends: ../default.yaml
+warehouse:
+  cross_aisle_width: 3
+  side_lane_width: 3

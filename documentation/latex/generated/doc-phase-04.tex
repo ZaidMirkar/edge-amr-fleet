@@ -1,0 +1,89 @@
+\chapter{Phase 4: Peer-to-Peer Communication}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+Robots exchange packets directly, reject stale ones and notice when a peer goes silent, returns or restarts. The same agent runs over a simulated network in one process, or as \textbf{one operating-system process per robot over real UDP}. Robots know about each other now, but do not coordinate their movement yet.
+
+\Needspace{16\baselineskip}\section{Packet format}
+
+One MessagePack array per UDP datagram, at most 1,400 bytes so it is never fragmented:
+
+\begin{Verbatim}[commandchars=\\\{\}]
+[version, type, sender, boot, sequence, sent\_at, body]  + optional 16-byte HMAC
+\end{Verbatim}
+
+\texttt{boot} rises at every restart. A packet is dropped if it is malformed, has an old boot or sequence number, or arrives more than 0.5 s later than normal for that sender.
+
+\textbf{Delay without synchronized clocks.} Robot clocks differ by an unknown offset c. The receiver computes
+
+\texttt{receive time \ensuremath{-} send time =\allowbreak{} c + delay} for each packet and remembers the smallest value seen. Subtracting that minimum removes c and leaves the extra delay. This is tested with clocks 5,000 s apart.
+
+\Needspace{16\baselineskip}\section{Link states}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.217\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.275\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.508\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{State} & \textbf{Silence} & \textbf{Meaning} \\ \midrule \endhead
+\bottomrule \endfoot
+ALIVE & up to 1 s & Normal \\
+SUSPECT & 1 to 3 s & Do not expect answers; data still used \\
+LOST & over 3 s & Data is history. The robot may be dead or merely out of contact \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.363\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.637\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}communication/\allowbreak{}codec.\allowbreak{}py} & Encodes, authenticates and strictly validates packets. Garbage raises \texttt{PacketError}, never anything else (tested with random bytes) \\
+\texttt{backend/\allowbreak{}communication/\allowbreak{}peers.\allowbreak{}py} & \texttt{PeerTable}: newest message of each type per peer, staleness rules, link states and counters \\
+\texttt{backend/\allowbreak{}communication/\allowbreak{}radio.\allowbreak{}py} & The robot's sending side: sequence numbers and timing of periodic messages \\
+\texttt{backend/\allowbreak{}communication/\allowbreak{}udp.\allowbreak{}py} & Real sockets. One copy goes straight to each peer, with no broker. An unreachable peer cannot disturb the others \\
+\texttt{backend/\allowbreak{}communication/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package description only \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}network.\allowbreak{}py} & Simulated radio: loss, bursts, delay, dead zones, partitions, radio failure, traffic counters \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}fleet.\allowbreak{}py} & Deterministic runner for whole fleets. Agents receive bytes and return bytes \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}server.\allowbreak{}py} & Real-time world. Starts one process per robot and plays the robots' bodies. Peer packets do not pass through it \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}faults.\allowbreak{}py} (changed) & Seven network faults added \\
+\texttt{backend/\allowbreak{}hal/\allowbreak{}remote.\allowbreak{}py} & \texttt{RemoteDriver}: a robot body reached over UDP, with the frame and command format \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}node.\allowbreak{}py} & The program a robot computer runs. Learns the address of any robot that sends it a valid packet \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}agent.\allowbreak{}py} (changed) & \texttt{step(frame,\allowbreak{} inbox)} returns a command and packets. Publishes STATE at 10 Hz. Shield gives full gap to peers known to be moving away \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}decision\_\allowbreak{}log.\allowbreak{}py} (changed) & Rules for lost and regained contact \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}config.\allowbreak{}py}, \texttt{configs/\allowbreak{}default.\allowbreak{}yaml} (changed) & \texttt{communication} settings, and \texttt{network} conditions that robots cannot see \\
+\texttt{backend/\allowbreak{}main.\allowbreak{}py} (changed) & \texttt{distributed} command \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}communication.\allowbreak{}py} & Packet, staleness, loss-model and socket tests \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}distributed.\allowbreak{}py} & Partition, restart, and a test with three real processes in which one is killed \\
+\texttt{experiments/\allowbreak{}udp\_\allowbreak{}latency.\allowbreak{}py} & Round-trip time between two processes \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Loss model}
+
+With mean burst length 1, packets are lost independently. Otherwise the Gilbert-Elliott model is used: a link is good, or in a burst that loses everything. For average loss p and mean burst length L, the switching probabilities per packet are
+
+\begin{Verbatim}[commandchars=\\\{\}]
+P(burst ends) = 1/L        P(burst starts) = p / (L (1 \ensuremath{-} p))
+\end{Verbatim}
+
+A test checks both the loss rate and the burst length over 60,000 packets.
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item On one computer, radio problems in distributed mode are imitated: each agent process discards packets the simulated radio would have lost. Delay is not imitated there.
+\item UDP latency was measured on loopback, which says nothing about Wi-Fi.
+\item HMAC proves a packet came from someone with the shared key. It does not hide the content, and a recorded packet could be replayed to a robot that has restarted.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+python -m backend.main distributed --robots 3 --seconds 10
+pytest tests/test\_distributed.py
+\end{Verbatim}
+
+\Needspace{16\baselineskip}\section{Viva questions}
+
+\textbf{Why UDP and not TCP?} State is sent 10 times a second. Resending an old position is useless, and TCP would hold back newer data while doing it.
+
+\textbf{How do you know it is not centralized?} Each robot is a separate process. A test kills one and the others continue. The server only simulates bodies and never sees robot-to-robot packets.
+
+\textbf{Can a robot tell a dead peer from a silent one?} Not from messages alone. That is why LOST means \textquotedbl{}unknown\textquotedbl{}, and why later phases treat such a robot's location with caution.

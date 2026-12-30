@@ -1,0 +1,12 @@
+# NOT TESTED. Simulated warehouse with its dashboard:  docker compose -f docker/compose.yaml up
+services:
+  warehouse:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    command: python -m backend.main warehouse --robots 5 --tasks 25
+    init: true
+    ports: ["127.0.0.1:8000:8000"]   # belongs to the dashboard, which shares this network
+  dashboard:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    command: python -m backend.gateway.app --host 0.0.0.0
+    network_mode: "service:warehouse"
+    depends_on: [warehouse]

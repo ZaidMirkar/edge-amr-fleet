@@ -1,0 +1,63 @@
+\chapter{Phase 12: Testing, Documentation and Deployment}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+The paper and the report as LaTeX and PDF, a deployment guide, a ROS 2 adapter, Docker files, and a project folder that is ready for GitHub.
+
+\Needspace{16\baselineskip}\section{Documents}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.441\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.559\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Document} & \textbf{Content} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}paper.\allowbreak{}tex} & Research paper in the IEEE conference layout \\
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}report.\allowbreak{}tex} & Project report, followed by all other documents as chapters \\
+\end{longtable}}
+
+No result of the main evaluation is typed into these files by hand. \texttt{build.\allowbreak{}sh} reads the trials, calculates the statistics, writes numbers and tables, converts the Markdown documents and builds both PDFs.
+
+\Needspace{16\baselineskip}\section{What is verified and what is not}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.439\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.561\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Part} & \textbf{State} \\ \midrule \endhead
+\bottomrule \endfoot
+Robot software, simulator, dashboard & Tested on one Mac \\
+ROS 2 adapter & Its code ran against stand-in modules only. Real ROS 2 was not available \\
+Docker files & Never built \\
+Checks on GitHub & Never run, because the project has not been uploaded yet \\
+Raspberry Pi and Jetson steps & Never run \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.436\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.564\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}common.\allowbreak{}tex} & Packages, diagram styles and folders for both documents \\
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}sections/\allowbreak{}} & Results section and abstract of the report \\
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}figures/\allowbreak{}} & Diagrams \\
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}generated/\allowbreak{}} & Written by the build. Do not edit \\
+\texttt{documentation/\allowbreak{}latex/\allowbreak{}build.\allowbreak{}sh} & Refreshes everything \\
+\texttt{documentation/\allowbreak{}hardware-deployment.\allowbreak{}md} & Devices, network, ROS 2, bring-up in stages \\
+\texttt{backend/\allowbreak{}hal/\allowbreak{}hardware\_\allowbreak{}template.\allowbreak{}py} & Skeleton for a real robot's driver \\
+\texttt{ros2\_\allowbreak{}ws/\allowbreak{}src/\allowbreak{}edge\_\allowbreak{}amr/\allowbreak{}edge\_\allowbreak{}amr/\allowbreak{}agent\_\allowbreak{}node.\allowbreak{}py} & ROS 2 node around the robot software \\
+\texttt{ros2\_\allowbreak{}ws/\allowbreak{}src/\allowbreak{}edge\_\allowbreak{}amr/\allowbreak{}edge\_\allowbreak{}amr/\allowbreak{}convert.\allowbreak{}py} & ROS messages to sensor frames and back \\
+\texttt{ros2\_\allowbreak{}ws/\allowbreak{}src/\allowbreak{}edge\_\allowbreak{}amr/\allowbreak{}} (other files) & Launch file, settings, package description \\
+\texttt{docker/\allowbreak{}Dockerfile}, \texttt{docker/\allowbreak{}compose.\allowbreak{}yaml}, \texttt{.\allowbreak{}dockerignore} & Container for one robot, and an example fleet \\
+\texttt{README.\allowbreak{}md} and one \texttt{README.\allowbreak{}md} in \texttt{backend}, \texttt{frontend}, \texttt{configs}, \texttt{experiments}, \texttt{tests}, \texttt{documentation}, \texttt{docker}, \texttt{ros2\_\allowbreak{}ws} & Start, structure, every file, and all warehouse layouts with maps \\
+\texttt{configs/\allowbreak{}layouts/\allowbreak{}*.\allowbreak{}yaml} & Eight more layouts. Each names only what differs from \texttt{default.\allowbreak{}yaml} (\texttt{extends}, read by \texttt{backend/\allowbreak{}core/\allowbreak{}config.\allowbreak{}py}) \\
+\texttt{.\allowbreak{}gitignore}, \texttt{.\allowbreak{}gitattributes} & Keep packages, caches, raw runs and keys out of the repository; line ends \\
+\texttt{.\allowbreak{}github/\allowbreak{}workflows/\allowbreak{}check.\allowbreak{}yml} & Runs setup and all checks on GitHub on Linux, macOS and Windows \\
+\texttt{setup}, \texttt{start}, \texttt{check} (\texttt{.\allowbreak{}sh} and \texttt{.\allowbreak{}bat}) & Short starters. The work is done in \texttt{tools/\allowbreak{}}, once for all systems \\
+\texttt{backend/\allowbreak{}core/\allowbreak{}system.\allowbreak{}py} & The only code that asks which system it runs on \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}ros\_\allowbreak{}convert.\allowbreak{}py} & Conversions and the node against stand-in modules \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+./check.sh
+documentation/latex/build.sh      \# needs the LaTeX program tectonic, or latexmk
+\end{Verbatim}

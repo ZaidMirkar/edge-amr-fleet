@@ -1,0 +1,783 @@
+\chapter{How the Algorithms Work}
+
+This document explains every algorithm in the project: the problem it solves, the idea, the exact steps in the code, a worked example and its limits. You need no robotics background, only basic programming and school mathematics.
+
+The examples are real. \texttt{tests/\allowbreak{}test\_\allowbreak{}guides.\allowbreak{}py} runs each one and fails if the printed answer is not what the code returns. To try them yourself, start \texttt{python} in the project folder after the installation and paste the lines behind \texttt{\textgreater{}\textgreater{}\textgreater{}}.
+
+\Needspace{16\baselineskip}\section{The whole picture}
+
+\Needspace{10\baselineskip}\subsection{The problem in one paragraph}
+
+Several robots share a warehouse. Aisles are one robot wide, so two robots that meet head-on inside one are stuck. No computer is in charge. Each robot knows the floor plan, what its own sensors tell it, and what the other robots broadcast by radio. From that alone it must decide which job to do, which way to go, who goes first, and when to brake.
+
+\Needspace{10\baselineskip}\subsection{One robot, twenty times a second}
+
+Each robot runs the same program, \texttt{RobotAgent.\allowbreak{}step} in \texttt{backend/\allowbreak{}agents/\allowbreak{}agent.\allowbreak{}py}. One step lasts 50 ms of robot time:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.248\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.331\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.316\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Order} & \textbf{Step} & \textbf{Algorithm} & \textbf{Explained in} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & Where am I? & Extended Kalman filter, corrected by floor markers and lidar & Section \thechapter{}.3 \\
+2 & What did the others say? & Decode packets, drop bad and late ones, update link states & Section \thechapter{}.5 \\
+3 & What is around me? & Compare the lidar with the floor plan & Section \thechapter{}.4 \\
+4 & What should I do next? & Auction, energy check, charging & Section \thechapter{}.11 and section \thechapter{}.12 \\
+5 & Which way? & D* Lite and SIPP & Section \thechapter{}.6 and section \thechapter{}.7 \\
+6 & May I enter the next cells? & Claims, a form of Ricart-Agrawala & Section \thechapter{}.8 \\
+7 & Are we waiting in a circle? & Wait-for graph & Section \thechapter{}.9 \\
+8 & Turn the route into wheel speeds & Path tracker & Section \thechapter{}.10.1 \\
+9 & Can I still stop in time? & Safety shield & Section \thechapter{}.10.2 \\
+10 & Will we meet in a few seconds? & Risk prediction; a warning makes step 5 run early & Section \thechapter{}.10.3 \\
+11 & Tell the others & STATE, INTENT, TASKS, HAZARD messages & Section \thechapter{}.5 \\
+\end{longtable}}
+
+\Needspace{10\baselineskip}\subsection{Three layers of protection}
+
+A collision needs three different mechanisms to fail:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.157\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.306\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.216\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.321\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Layer} & \textbf{Question} & \textbf{Looks ahead} & \textbf{If the radio fails} \\ \midrule \endhead
+\bottomrule \endfoot
+Planning & Can we avoid meeting at all? & 15 s & Stops helping \\
+Claims & Who may use this cell now? & 3 cells & Silent robots are avoided on sight \\
+Shield & Can I stop before what I see? & Lidar range, 6 m & Works unchanged \\
+\end{longtable}}
+
+The upper layers make the fleet \textbf{fast}. The lowest makes it \textbf{safe}. This is why a planner that makes a mistake costs time but does not cause a crash.
+
+\Needspace{10\baselineskip}\subsection{An example from start to end}
+
+Robots R01 and R02 want to drive through the same aisle from opposite ends.
+
+\begin{enumerate}
+\item Both announce their route with times (INTENT).
+\item The robot with the lower rank sees that the times overlap. SIPP gives it a plan that waits outside or uses another aisle.
+\item If the messages crossed and both still drive to the aisle, each \emph{claims} it. Both compare the two scores in the same way, so both reach the same verdict. The loser stops before the crossing in front of the aisle, which leaves the way out free.
+\item If they wait for each other because of several resources, the wait-for graph shows a circle. The robot with the weakest claim backs away.
+\item If the radio is dead, neither hears the other. Each sees an unknown object ahead and brakes, using at most half of the gap.
+\end{enumerate}
+
+\Needspace{16\baselineskip}\section{The map}
+
+\Needspace{10\baselineskip}\subsection{Cells and zones}
+
+The floor is a grid of 1 m cells. A cell is free or a rack. The code sorts the free cells into zones:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.236\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.363\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.402\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Zone} & \textbf{Meaning} & \textbf{Rule} \\ \midrule \endhead
+\bottomrule \endfoot
+Aisle & Between racks, one robot wide & Several robots, but only in the same direction \\
+Cross aisle, side lane & Two cells wide & Keep right, as a preference \\
+Intersection & Where they meet & Do not stop here while waiting for an aisle \\
+Bay & Loading place, parking or charger & One robot \\
+\end{longtable}}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.core.config import load\_config
+\textgreater{}\textgreater{}\textgreater{} from backend.core.types import Cell
+\textgreater{}\textgreater{}\textgreater{} from backend.environment.layout import WarehouseLayout
+\textgreater{}\textgreater{}\textgreater{} cfg = load\_config()
+\textgreater{}\textgreater{}\textgreater{} hall = WarehouseLayout(cfg.warehouse)
+\textgreater{}\textgreater{}\textgreater{} hall.zone\_at(Cell(4, 5)).id
+'A1'
+\textgreater{}\textgreater{}\textgreater{} hall.zone\_at(Cell(4, 5)).kind.name
+'AISLE'
+\textgreater{}\textgreater{}\textgreater{} hall.is\_free(Cell(3, 5))    \# a rack
+False
+\end{Verbatim}
+
+\Needspace{10\baselineskip}\subsection{The cost model}
+
+All planners use the same estimate of driving time, \texttt{backend/\allowbreak{}planning/\allowbreak{}costs.\allowbreak{}py}:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.277\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.226\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.497\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Part} & \textbf{Seconds} & \textbf{Where it comes from} \\ \midrule \endhead
+\bottomrule \endfoot
+One cell straight on & 0.67 & 1 m at 1.5 m/s \\
+Corner & 2.7 & Brake, turn by 90 degrees, accelerate. Measured in 200 simulated drives (E5.2) \\
+Turning round & 3.4 & The same for 180 degrees \\
+Cell against the keep-right direction & 0.4 extra & A preference, so a blocked lane can still be passed \\
+Crowded zone & Section \thechapter{}.7.4 & Predicted number of users \\
+\end{longtable}}
+
+A corner costs as much as four cells. That is why good routes have few corners, and why a planner that only counts cells would choose badly.
+
+\Needspace{16\baselineskip}\section{Localization: where am I?}
+
+\textbf{Problem.} Wheel sensors measure movement, not position, and small errors add up. After 65 s the error could be larger than the 15 cm of space beside a robot in an aisle.
+
+\textbf{Idea.} Keep a best guess \emph{and} how uncertain it is. Moving makes it less certain. Seeing something with a known position makes it more certain. This is an \textbf{extended Kalman filter} (EKF). The code is in \texttt{backend/\allowbreak{}agents/\allowbreak{}localization.\allowbreak{}py}.
+
+\Needspace{10\baselineskip}\subsection{Predict}
+
+The state is the pose (x, y, \ensuremath{\theta}). The covariance matrix P describes the uncertainty: large numbers mean unsure. The wheels report a distance d and a turn \ensuremath{\delta} since the last step:
+
+\[
+x' = x + d\cos(\theta + \delta/2), \qquad
+y' = y + d\sin(\theta + \delta/2), \qquad
+\theta' = \theta + \delta
+\]
+
+\[
+P' = F P F^{\top} + Q, \qquad
+F = \begin{pmatrix} 1 & 0 & -d\sin(\theta+\delta/2) \\ 0 & 1 & d\cos(\theta+\delta/2) \\ 0 & 0 & 1 \end{pmatrix}
+\]
+
+F says how an error in heading becomes an error in position: with 1 degree of heading error, 10 m of driving puts you 17 cm to the side. Q is the new uncertainty from the wheels. It grows with the distance driven and the angle turned.
+
+\Needspace{10\baselineskip}\subsection{Correct with a floor marker}
+
+Crossing a marker gives a direct reading z of the pose with noise R. The \textbf{Kalman gain} K decides how much to believe it:
+
+\[
+K = P (P + R)^{-1}, \qquad \text{pose} \leftarrow \text{pose} + K (z - \text{pose}), \qquad P \leftarrow (I - K) P
+\]
+
+A one-dimensional example: you believe you are at 10.00 m with a variance of 4 cm\ensuremath{^2}, and a marker says 10.06 m with a variance of 1 cm\ensuremath{^2}. Then K = 4/(4 + 1) = 0.8. The new position is 10.048 m with a variance of 0.8 cm\ensuremath{^2}, better than either source alone.
+
+\textbf{Outliers.} Before using a reading, the filter checks how surprising it is: (z \ensuremath{-} pose) weighted by the inverse of P + R must stay below 16.27. A correct reading exceeds that once in 1,000 cases. A surprising reading is ignored, but after three in a row the filter concludes that \emph{it} is wrong and restarts from the marker.
+
+\Needspace{10\baselineskip}\subsection{Correct with the lidar}
+
+The lidar sends 120 beams and measures distances. The floor plan says how long each beam \emph{should} be from the estimated pose. The difference, the residual, tells which way the estimate is off. For a wall facing along x, hit at world angle \ensuremath{\varphi} and expected distance h, one beam contributes the row
+
+\[
+H_i = \left( -\frac{1}{\cos\varphi},\; 0,\; h\tan\varphi \right)
+\]
+
+and for a wall facing along y accordingly. All rows together give the correction by weighted least squares:
+
+\[
+P \leftarrow \left(P^{-1} + H^{\top}H/\sigma^2\right)^{-1}, \qquad \Delta = P H^{\top} r / \sigma^2, \qquad \sigma = 6\,\text{cm}
+\]
+
+Beams are left out if they disagree by more than 25 cm, since they probably hit a person or a box, or if they graze a wall. Fewer than 10 good beams are not used. A robot that stands still skips this step, because repeating the same measurement would make it falsely certain.
+
+\textbf{Result (E3.1).} Over 40 runs the error was 4.9 mm on average (RMS) and 36 mm at most. Without lidar matching, 3 of 12 robots stopped in front of an aisle and never finished (E3.2).
+
+\Needspace{16\baselineskip}\section{Perception: what is new here?}
+
+\textbf{Problem.} The plan knows racks, not a pallet that fell down. A person walking by must not close an aisle, but a pallet should.
+
+\textbf{Steps}, 10 times a second, in \texttt{backend/\allowbreak{}agents/\allowbreak{}perception.\allowbreak{}py}:
+
+\begin{enumerate}
+\item Turn each lidar return into a point in the hall.
+\item A point within 12 cm of a rack or wall \emph{is} that rack or wall. All others are \textbf{foreign}.
+\item Foreign points within 0.6 m of a robot known from messages are that robot.
+\item For the remaining points, count per cell. A cell with at least 2 points gains one unit of evidence.
+\item At 10 units, so after 1 s, the cell counts as \textbf{blocked} and all robots are told (HAZARD message).
+\item If a beam passes \emph{through} a cell, it loses one unit. At zero it is open again.
+\end{enumerate}
+
+Counting up and down in this way is called hysteresis. It prevents a cell from flickering between open and blocked. The shield of section \thechapter{}.10.2 does not wait for this second. It reacts to every single point at once.
+
+\Needspace{16\baselineskip}\section{Communication: talking without a server}
+
+\Needspace{10\baselineskip}\subsection{Messages}
+
+Every robot sends UDP packets directly to every other robot. UDP does not notice lost packets. That is no problem here, because each message contains the \textbf{complete present state}, not a change. The next one repairs a loss.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.194\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.377\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.429\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Message} & \textbf{How often} & \textbf{Content} \\ \midrule \endhead
+\bottomrule \endfoot
+STATE & 10 per second, and at once when claims change & Pose, speed, claims, acknowledgements, whom I wait for \\
+INTENT & 2 per second & My route with times for the next 15 s \\
+TASKS & 2 per second, and at once after a change & Job records and bids \\
+HAZARD & 1 per second while needed & Blocked and reopened cells \\
+RULES & 1 per second once set & Emergency stop and restricted zones, passed on by every robot \\
+\end{longtable}}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.communication.codec import MsgType, Packet, decode, encode
+\textgreater{}\textgreater{}\textgreater{} data = encode(Packet(MsgType.STATE, \textquotedbl{}R01\textquotedbl{}, boot=1, seq=7, sent\_at=12.5, body=\{\textquotedbl{}v\textquotedbl{}: 1.2\}))
+\textgreater{}\textgreater{}\textgreater{} len(data)
+30
+\textgreater{}\textgreater{}\textgreater{} decode(data).body
+\{'v': 1.2\}
+\end{Verbatim}
+
+\Needspace{10\baselineskip}\subsection{Which packets to ignore}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.491\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.509\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Check} & \textbf{Protects against} \\ \midrule \endhead
+\bottomrule \endfoot
+Format and version, optionally a keyed signature & Garbage and strangers \\
+\texttt{boot} not lower than the last one & Packets from before the sender restarted \\
+\texttt{seq} higher than the last one of this type & Duplicates and packets that overtook each other \\
+Not more than 0.5 s late & Old news \\
+\end{longtable}}
+
+\textbf{How can a robot know a packet is late if the clocks differ?} Let o be the receiver's clock minus the sender's timestamp. It is the unknown clock difference plus the delay. The clock difference is the same for all packets, so the packet with the smallest o had the smallest delay. A packet whose o is more than 0.5 s above that minimum is late. Example: offsets of 100.01, 100.02 and 100.90 mean that the third packet took 0.89 s longer than the first, although nobody knows whether the clocks differ by 100 s. The minimum is taken over the last 10 to 20 s, because real clocks drift.
+
+\Needspace{10\baselineskip}\subsection{Silence}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.256\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.563\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Silent for} & \textbf{State} & \textbf{What the others do} \\ \midrule \endhead
+\bottomrule \endfoot
+Up to 1 s & ALIVE & Normal \\
+1 to 3 s & SUSPECT & Shown on the dashboard. Its claims still count \\
+Over 3 s & LOST & Its last position is avoided. Nobody waits for its answer. Near it, everyone drives at most 0.8 m/s \\
+\end{longtable}}
+
+A robot that hears nobody at all drives at most 0.5 m/s and relies on its shield. Once a lidar sees the silent robot, or sees that the place is empty, the caution ends.
+
+A silent robot and a broken one look the same by radio. No algorithm can tell them apart. The rules above are safe in both cases.
+
+\Needspace{10\baselineskip}\subsection{The simulated radio}
+
+Real Wi-Fi loses packets in bursts. The simulator uses the \textbf{Gilbert-Elliott model}: a link is good or in a burst in which everything is lost. With average loss p and mean burst length L the switching probabilities per packet are
+
+\[
+P(\text{burst ends}) = \frac{1}{L}, \qquad P(\text{burst starts}) = \frac{p}{L(1-p)}
+\]
+
+For p = 0.3 and L = 5 a burst ends with probability 0.2 and starts with 0.086. The test \texttt{test\_\allowbreak{}loss\_\allowbreak{}rate\_\allowbreak{}and\_\allowbreak{}burst\_\allowbreak{}length} counts losses to confirm both values.
+
+\Needspace{16\baselineskip}\section{Finding a way on an empty floor}
+
+\Needspace{10\baselineskip}\subsection{A*}
+
+\textbf{Idea.} Explore from the start. Always continue with the place that promises the shortest \emph{total} route:
+
+\[
+f(n) = g(n) + h(n)
+\]
+
+g(n) is the cost so far and h(n) an estimate of the rest that must never be too high. Here h is the number of cells still to go, ignoring racks, times 0.67 s. Because h never overestimates, the first route that reaches the goal is the best one.
+
+The search state is \textbf{(cell, heading)} and not only the cell. Arriving at a crossing from the south or from the west makes a difference of one corner, 2.7 s.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+queue = \{ start with f = h(start) \}
+while queue is not empty:
+    take the state with the smallest f
+    if it is the goal: follow the parents back; done
+    for each of the 4 neighbours that is free:
+        cost = g(state) + turning + 0.67 s + penalties
+        if this is cheaper than any way found before:
+            remember the cost and the parent; put it into the queue
+\end{Verbatim}
+
+Example: straight through aisle A1, from the lane below to the lane above. Nine cells take 9 \ensuremath{\cdot} 0.67 s = 6.03 s.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.planning.astar import astar
+\textgreater{}\textgreater{}\textgreater{} from backend.planning.costs import NORTH, CostModel, LaneRules
+\textgreater{}\textgreater{}\textgreater{} model = CostModel(hall, cfg.planning, LaneRules(hall))
+\textgreater{}\textgreater{}\textgreater{} path, seconds = astar(model, Cell(4, 2), Cell(4, 11), heading=NORTH)
+\textgreater{}\textgreater{}\textgreater{} len(path) - 1, round(seconds, 2)
+(9, 6.03)
+\end{Verbatim}
+
+\textbf{In this project} A* plans for the baseline, and is the fallback when no timed route exists.
+
+\Needspace{10\baselineskip}\subsection{D* Lite}
+
+\textbf{Problem.} A pallet blocks one cell. Repeating the whole search would waste the work already done.
+
+\textbf{Idea.} Search \emph{backwards} from the goal, so that the results stay valid while the robot moves. Keep two numbers per cell: g, the distance found earlier, and rhs, the distance that its neighbours suggest now:
+
+\[
+\mathit{rhs}(s) = \min_{n \in \text{neighbours}(s)} \bigl( c(s, n) + g(n) \bigr), \qquad \mathit{rhs}(\text{goal}) = 0
+\]
+
+If g = rhs the cell is \emph{consistent} and nothing needs to be done. After a change only inconsistent cells are processed, and only those that matter for the robot's position. They are processed in the order of the key
+
+\[
+k(s) = \bigl( \min(g, \mathit{rhs}) + h(\text{start}, s) + k_m,\; \min(g, \mathit{rhs}) \bigr)
+\]
+
+When the robot moves, all h values change. Adding the distance moved to \ensuremath{k_{m}} instead keeps the old queue usable.
+
+Example: 9 cells through the aisle. A pallet falls into it. The repaired distance is 15 cells, through a neighbouring aisle.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.planning.dstar\_lite import DStarLite
+\textgreater{}\textgreater{}\textgreater{} search = DStarLite(hall, Cell(4, 2), Cell(4, 11))
+\textgreater{}\textgreater{}\textgreater{} search.distance(Cell(4, 2))
+9.0
+\textgreater{}\textgreater{}\textgreater{} search.set\_blocked(\{Cell(4, 6)\})
+True
+\textgreater{}\textgreater{}\textgreater{} search.distance(Cell(4, 2))
+15.0
+\end{Verbatim}
+
+\textbf{In this project} D* Lite counts cells only, without corners or other robots. Its distances serve as the estimate h for SIPP.
+
+\textbf{Result (E5.4, E5.5).} A repair expanded 9 cells instead of 40. For SIPP as a whole it brought no gain on an open map. It is kept because it tells at once when \emph{no} route exists.
+
+\Needspace{10\baselineskip}\subsection{Travel times for bids}
+
+To bid for ten jobs a robot needs ten travel times, for every auction round. \texttt{backend/\allowbreak{}planning/\allowbreak{}fields.\allowbreak{}py} runs one backward search per destination and stores the time from \textbf{every} cell. After that a travel time is a table lookup. The stored times ignore other robots.
+
+\Needspace{16\baselineskip}\section{Planning in time: SIPP}
+
+\Needspace{10\baselineskip}\subsection{The idea}
+
+If R02 crosses my way from second 2 to 6, I can slow down, wait, or go elsewhere. A planner that only knows space cannot express this. Adding time as a third dimension works, but searching each cell at each tenth of a second is slow.
+
+\textbf{Safe Interval Path Planning} notes that within one free period of a cell, being early is never worse than being late, because the robot could simply wait there. So it is enough to remember the \emph{earliest} arrival per free period. The state is (cell, heading, free period).
+
+\Needspace{10\baselineskip}\subsection{The steps}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+queue = \{ start, now \}
+while queue is not empty:
+    take the state with the smallest cost + estimate
+    if it is the goal, and the goal stays free long enough to load: done
+    for each neighbour cell, for each free period [begin, end) of it:
+        enter  = max(now + turning time, begin)     \# wait here if necessary
+        arrive = enter + 0.67 s
+        if arrive is after the end of MY cell's free period: stop, I cannot wait that long
+        if arrive is not before the end of the neighbour's period: try the next period
+        remember it if no known way is both cheaper and earlier
+\end{Verbatim}
+
+\textbf{Two robots cannot swap places.} During a move the robot occupies \emph{both} cells: the new one from the beginning, the old one until it has arrived. If two robots tried to swap, each would need the other's cell too early. No extra rule is needed.
+
+Example: R02 has reserved the middle cell of the aisle from second 2 to 6. The best plan enters the aisle, waits one cell before, and arrives at 10.02 s instead of 6.03 s.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.planning.reservations import ReservationTable
+\textgreater{}\textgreater{}\textgreater{} from backend.planning.sipp import sipp
+\textgreater{}\textgreater{}\textgreater{} table = ReservationTable()
+\textgreater{}\textgreater{}\textgreater{} sipp(model, table, Cell(4, 2), Cell(4, 11), t0=0.0, heading=NORTH).arrive[-1]
+6.03
+\textgreater{}\textgreater{}\textgreater{} table.add(Cell(4, 6), 2.0, 6.0, \textquotedbl{}R02\textquotedbl{})
+\textgreater{}\textgreater{}\textgreater{} plan = sipp(model, table, Cell(4, 2), Cell(4, 11), t0=0.0, heading=NORTH)
+\textgreater{}\textgreater{}\textgreater{} plan.cells[4], plan.enter[4]
+(Cell(x=4, y=6), 6.0)
+\textgreater{}\textgreater{}\textgreater{} round(plan.arrive[-1], 2)
+10.02
+\end{Verbatim}
+
+\Needspace{10\baselineskip}\subsection{Whose plan has to give way?}
+
+If everybody planned around everybody, two robots could step aside for each other for ever. So each robot respects:
+
+\begin{itemize}
+\item \textbf{all} of the route of a peer with a higher rank (urgency first, then the lower ID),
+\item of a weaker peer only what that peer cannot avoid any more: the cells it holds and the aisles it has been granted,
+\item the place of a parked robot, for ever.
+\end{itemize}
+
+Urgency is 1 with a load on board, 2 on the way to a charger with less than 25\% battery, and 0 otherwise. Announced times are widened by 0.5 s before and 0.8 s after, since nobody drives exactly to plan.
+
+\Needspace{10\baselineskip}\subsection{Crowded zones}
+
+From the announced routes a robot counts how many peers will use a zone soon. The zone becomes more expensive by
+
+\[
+\text{factor} = 1 + \alpha \left( \frac{\text{users}}{\text{capacity}} \right)^{\beta}, \qquad \alpha = 1,\; \beta = 2,\; \text{capacity} = \max(1, \text{cells}/4)
+\]
+
+An aisle of 8 cells has capacity 2. One user makes it 25\% slower, two users 100\%, three 225\%. The square makes the first user cheap and a crowd expensive. The formula has the form of the BPR function used in road traffic planning.
+
+\Needspace{10\baselineskip}\subsection{Changing one's mind}
+
+Once a second a robot compares its route with the best one. It changes only if that saves \textbf{at least 2 s}. Without this threshold two robots keep moving to the \textquotedbl{}empty\textquotedbl{} aisle together, see each other there, and move back together.
+
+The part of the route that has already been granted never changes, because the robot may be unable to stop before it.
+
+\Needspace{10\baselineskip}\subsection{Limits}
+
+Robots plan one after another and not jointly, so the result is not the best possible for the fleet. There can be cases in which a joint plan exists but this method finds none. Then the robot drives on a route without times, and the claims decide.
+
+\textbf{Tested against} brute force: \texttt{test\_\allowbreak{}sipp\_\allowbreak{}arrival\_\allowbreak{}is\_\allowbreak{}optimal\_\allowbreak{}against\_\allowbreak{}brute\_\allowbreak{}force} compares the arrival with a search over every time step. Median computing time with 19 other robots: 0.40 ms (E5.3).
+
+\Needspace{16\baselineskip}\section{Right-of-way: who goes first?}
+
+This is the core of the project: \texttt{backend/\allowbreak{}collision\_\allowbreak{}avoidance/\allowbreak{}right\_\allowbreak{}of\_\allowbreak{}way.\allowbreak{}py}.
+
+\Needspace{10\baselineskip}\subsection{The problem}
+
+Plans are predictions and can be wrong. Before entering a cell, a robot needs certainty that no other robot will enter it. With a central server this is a lock. Without one it is \textbf{distributed mutual exclusion}, a classical problem of computer science. Ricart and Agrawala solved it in 1981: ask everybody, enter when all have agreed.
+
+\Needspace{10\baselineskip}\subsection{The protocol}
+
+A \textbf{claim} has a resource (cell or aisle), a direction for aisles, a score, a version number and a mark \emph{held}. Each STATE message contains all of the sender's claims, and for each peer the number of the newest claim it has seen. That number is the acknowledgement.
+
+Robot i may take a resource when for \textbf{every} peer j that is in contact and within 14 m:
+
+\begin{enumerate}
+\item j has acknowledged i's newest claim, and
+\item j's same message shows no conflicting \emph{held} claim and no conflicting claim that wins.
+\end{enumerate}
+
+A claim wins by the higher score. With equal scores the lower robot ID wins, so there is never a draw.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+every step:
+    give back cells that my body has left (with 5 cm to spare)
+    cells under my body are mine, whatever anybody says
+    for the next 3 cells of my route, in driving order:
+        claim the cell (and the aisle, if it begins there)
+        if all peers agree: hold it
+        else: stop before it, and withdraw claims further on
+\end{Verbatim}
+
+The robot may drive up to the last cell it holds. Three cells are enough to brake from full speed.
+
+\Needspace{10\baselineskip}\subsection{Why two robots can never hold the same cell}
+
+Suppose both i and j hold cell C, and i took it first.
+
+\begin{enumerate}
+\item When i took C, i had a message from j that acknowledged i's claim and showed no winning or held claim of j for C.
+\item For j to take C later, j needs a message from i that acknowledges j's claim.
+\item In that message i lists its own claims, and it contains C as held or as claimed with a better score. So j may not take it.
+\end{enumerate}
+
+A contradiction, so it cannot happen. Lost packets only delay the acknowledgement. They never replace it. A score that rises gets a new version number, so that step 1 holds again for the new score.
+
+The argument assumes that both robots are \textbf{in contact}. A robot that has been silent for 3 s is not asked any more, since a broken robot would block the hall for ever. In that case only the shield protects. This is a deliberate choice. During an interruption no system can be both always safe by messages and always able to go on (the CAP theorem).
+
+\textbf{Tested} in 300 random protocol runs with up to 70\% packet loss: never two holders (E11.2).
+
+\Needspace{10\baselineskip}\subsection{The score: what would giving way cost me?}
+
+\[
+\text{score} = 10 \cdot \bigl( 5 \cdot \text{urgency} + \text{seconds waited} + \text{detour} \bigr), \qquad \text{detour} \leq 30\,\text{s}
+\]
+
+The detour counts for aisles only: the extra time if this aisle did not exist, found with two A* searches. Waiting raises the score each second, so nobody waits for ever because of rank alone.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.385\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.301\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.314\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{} & \textbf{R01} & \textbf{R02} \\ \midrule \endhead
+\bottomrule \endfoot
+Load on board (urgency) & Yes: 5 & No: 0 \\
+Has waited & 2 s & 4 s \\
+Detour without the aisle & 5.4 s & 9.1 s \\
+Score & 10 \ensuremath{\cdot} 12.4 = 124 & 10 \ensuremath{\cdot} 13.1 = \textbf{131} \\
+\end{longtable}}
+
+R02 goes first, although R01 carries a load, because R02 would lose more. Both robots compute this comparison from the same two messages. No judge is needed.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.collision\_avoidance.right\_of\_way import outranks
+\textgreater{}\textgreater{}\textgreater{} outranks((131, \textquotedbl{}R02\textquotedbl{}), (124, \textquotedbl{}R01\textquotedbl{}))
+True
+\textgreater{}\textgreater{}\textgreater{} outranks((124, \textquotedbl{}R01\textquotedbl{}), (124, \textquotedbl{}R02\textquotedbl{}))    \# equal scores: the first ID wins
+True
+\end{Verbatim}
+
+\Needspace{10\baselineskip}\subsection{Three rules that keep traffic flowing}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.472\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.528\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Rule} & \textbf{Without it} \\ \midrule \endhead
+\bottomrule \endfoot
+Aisles are claimed per direction & Followers would wait at the entrance for no reason \\
+An aisle or bay is claimed \emph{before the crossing in front of it} & The waiting robot would stand where the other has to come out \\
+After a refusal, claims further ahead are withdrawn & A waiting robot would block cells it cannot reach \\
+\end{longtable}}
+
+A robot that is already inside an aisle gets a bonus of 1,000,000 points. It outranks everybody outside.
+
+\Needspace{16\baselineskip}\section{Deadlocks: waiting in a circle}
+
+\Needspace{10\baselineskip}\subsection{Detection}
+
+Scores prevent circles for \emph{one} resource. Circles over several are still possible: R01 waits for a cell of R02, R02 for R03, R03 for R01. Each robot publishes whom it is waiting for. Every robot draws these arrows as a graph and searches a way from itself back to itself (breadth-first search):
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.deadlock\_detection.wait\_graph import choose\_victim, find\_cycle
+\textgreater{}\textgreater{}\textgreater{} waits = \{\textquotedbl{}R01\textquotedbl{}: [\textquotedbl{}R02\textquotedbl{}], \textquotedbl{}R02\textquotedbl{}: [\textquotedbl{}R03\textquotedbl{}], \textquotedbl{}R03\textquotedbl{}: [\textquotedbl{}R01\textquotedbl{}], \textquotedbl{}R04\textquotedbl{}: [\textquotedbl{}R01\textquotedbl{}]\}
+\textgreater{}\textgreater{}\textgreater{} find\_cycle(waits, \textquotedbl{}R01\textquotedbl{})
+['R01', 'R02', 'R03']
+\textgreater{}\textgreater{}\textgreater{} find\_cycle(waits, \textquotedbl{}R04\textquotedbl{}) is None    \# R04 waits, but is not part of the circle
+True
+\end{Verbatim}
+
+Messages arrive at different times, so a circle on paper may never have existed. Only a circle that stays for \textbf{1 s} counts.
+
+\Needspace{10\baselineskip}\subsection{Resolution}
+
+All members apply the same rule to the same messages, so they agree on the victim without a vote: the robot with the lowest score that is able to back away.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} choose\_victim([\textquotedbl{}R01\textquotedbl{}, \textquotedbl{}R02\textquotedbl{}, \textquotedbl{}R03\textquotedbl{}], \{\textquotedbl{}R01\textquotedbl{}: 124, \textquotedbl{}R02\textquotedbl{}: 131, \textquotedbl{}R03\textquotedbl{}: 60\}, unable=[])
+'R03'
+\end{Verbatim}
+
+The victim looks for the nearest cell in a wide lane that is on nobody's announced route. It drives there, waits 3 s and plans again. If there is no such cell, it says so (\textquotedbl{}cannot yield\textquotedbl{}) for 5 s, and the others choose somebody else.
+
+\Needspace{10\baselineskip}\subsection{Waiting that is not in a claim}
+
+Two robots can also each \emph{plan} to let the other go first. No claim shows that. So a robot whose plan makes it wait also publishes for whom, and the peer it waits for then knows that it may go.
+
+As a last resort any robot that has waited 20 s takes a detour or steps aside.
+
+\textbf{Limits.} This is a good rule, not a proof that every jam dissolves. In the evaluation with 10 robots there were 8.4 deadlocks per trial. All trials finished, and it took 0.2 s on average until the victim moved again.
+
+\Needspace{16\baselineskip}\section{Driving safely}
+
+\Needspace{10\baselineskip}\subsection{The tracker: from cells to wheels}
+
+\texttt{backend/\allowbreak{}agents/\allowbreak{}tracking.\allowbreak{}py} drives from centre to centre and turns on the spot. In an aisle there are 15 cm on either side, so corners are never cut.
+
+\begin{itemize}
+\item \textbf{Speed}: as fast as still allows stopping at the end of the granted straight part (v\ensuremath{^2} = 2 \ensuremath{\cdot} 0.7 \ensuremath{\cdot} a \ensuremath{\cdot} distance). Only 70\% of the brakes are planned for. The rest is reserve.
+\item \textbf{Steering}: aim for the lane's centre line. With a sideways error e the desired heading is the lane's direction minus arctan(1.5 e).
+\item \textbf{Order}: if the heading is off by more than 0.15 rad (9 degrees), turn first, then drive.
+\end{itemize}
+
+\Needspace{10\baselineskip}\subsection{The shield}
+
+\textbf{Question.} At this moment, can I still stop before everything I see? The stopping distance has two parts: the reaction time \ensuremath{t_{r}} = 0.15 s, in which the robot drives on, and braking with a = 1 m/s\ensuremath{^2}:
+
+\[
+d(v) = v\,t_r + \frac{v^2}{2a}
+\qquad\Longleftrightarrow\qquad
+v_{\text{safe}}(d) = -a\,t_r + \sqrt{(a\,t_r)^2 + 2 a d}
+\]
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.collision\_avoidance.shield import safe\_speed, stopping\_distance
+\textgreater{}\textgreater{}\textgreater{} round(stopping\_distance(1.5, brake=1.0, reaction=0.15), 3)
+1.35
+\textgreater{}\textgreater{}\textgreater{} round(safe\_speed(1.35, brake=1.0, reaction=0.15), 3)
+1.5
+\textgreater{}\textgreater{}\textgreater{} round(safe\_speed(0.5, brake=1.0, reaction=0.15), 3)    \# only half a metre left
+0.861
+\end{Verbatim}
+
+For every lidar point in the robot's lane it computes the free distance:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.305\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.204\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.490\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Object} & \textbf{Kept free} & \textbf{Share of the gap used} \\ \midrule \endhead
+\bottomrule \endfoot
+Rack or wall & 3 cm & All of it, since racks do not move \\
+Known robot that is not coming closer & 10 cm & All of it \\
+Anything else & 10 cm & \textbf{Half}, since it could be a robot that needs the other half to brake \\
+\end{longtable}}
+
+The smallest speed wins. The shield can only slow down. It never steers and never accelerates, so an error in it cannot push the robot into something.
+
+\textbf{Why this is enough for two robots without radio.} Each uses at most half of the gap to stop, so together at most all of it.
+
+\textbf{What it assumes.} The lidar sees the object, the brakes work as modelled, and nothing runs into a standing robot. A person stepping out directly in front of a robot would be hit. No program can prevent that. Real robots therefore also need certified safety scanners.
+
+\Needspace{10\baselineskip}\subsection{Prediction: will we meet?}
+
+\textbf{Time to collision.} With relative position p, relative velocity v and the sum of the radii R, contact happens when the distance equals R. That is a quadratic equation in t:
+
+\[
+\lvert p + v t \rvert = R \quad\Rightarrow\quad t = \frac{-b - \sqrt{b^2 - a c}}{a},
+\qquad a = v \cdot v,\; b = p \cdot v,\; c = p \cdot p - R^2
+\]
+
+There is no collision if the robots move apart (b \ensuremath{\geq} 0) or the root is negative (they pass each other).
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.collision\_avoidance.prediction import normal\_cdf, time\_to\_collision
+\textgreater{}\textgreater{}\textgreater{} round(time\_to\_collision((6, 0), (-3, 0), 0.7), 2)    \# head-on, 6 m apart, 1.5 m/s each
+1.77
+\textgreater{}\textgreater{}\textgreater{} time\_to\_collision((6, 1), (-3, 0), 0.7)              \# 1 m to the side: they pass
+inf
+\end{Verbatim}
+
+\textbf{Risk.} Robots turn corners, so straight lines are not enough. Five times a second, robots within 12 m are compared along their \emph{announced routes}, in steps of 0.2 s over 5 s. The position is uncertain by \ensuremath{\sigma}(t), which grows with time:
+
+\[
+\text{risk} = \max_{t}\; \Phi\!\left( \frac{R - d(t)}{\sigma(t)} \right), \qquad \sigma(t) = 0.05 + \sigma_{\text{position}} + 0.05\,t
+\]
+
+\ensuremath{\Phi} is the normal distribution function and d(t) the predicted distance. Example: predicted distance 1.0 m, R = 0.7 m, \ensuremath{\sigma} = 0.15 m. Then \ensuremath{\Phi}(\ensuremath{-}2) = 2.3\%.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} round(normal\_cdf((0.7 - 1.0) / 0.15), 3)
+0.023
+\end{Verbatim}
+
+Under this model the value is an upper bound, because the disc of possible contact is replaced by a half-plane that contains it. Above 30\% the weaker robot plans again at once instead of waiting for the next second. The risk only makes robots act \emph{earlier}. Safety does not depend on it.
+
+\Needspace{16\baselineskip}\section{Who does which job? The auction}
+
+\Needspace{10\baselineskip}\subsection{The bid}
+
+A robot bids the time at which it could deliver:
+
+\[
+\text{bid} = t_{\text{until free}} + t_{\text{to pickup}} + t_{\text{pickup to drop}} + 2 \cdot 3\,\text{s} + t_{\text{crowding}}
+\]
+
+A robot that is just delivering may already bid for its next job. It may only bid if its battery is sufficient (section \thechapter{}.12).
+
+\Needspace{10\baselineskip}\subsection{The steps, four times a second}
+
+\begin{enumerate}
+\item Compute offers for all open jobs and publish the best 10.
+\item Consider only jobs known for at least 0.8 s, so that everybody had time to bid.
+\item Sort them by \emph{preference}: a short empty trip first. Each second a job has waited counts 0.05 s in its favour, each second of expected delay 0.5 s.
+\item Take the first job for which no peer has published a lower bid.
+\item Write into the shared record that the job is mine.
+\end{enumerate}
+
+Nobody announces a winner. Each robot only claims for itself.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.task\_allocation.auction import Offer, pick\_task
+\textgreater{}\textgreater{}\textgreater{} from backend.task\_allocation.tasks import Status, Task, merge
+\textgreater{}\textgreater{}\textgreater{} a = Task(\textquotedbl{}T1\textquotedbl{}, Cell(5, 5), Cell(8, 0), mass=10, released=0, deadline=300)
+\textgreater{}\textgreater{}\textgreater{} b = Task(\textquotedbl{}T2\textquotedbl{}, Cell(20, 5), Cell(8, 0), mass=10, released=0, deadline=300)
+\textgreater{}\textgreater{}\textgreater{} mine = [Offer(a, completion=30.0, rank=8.0), Offer(b, completion=45.0, rank=20.0)]
+\textgreater{}\textgreater{}\textgreater{} pick\_task(mine, \{\textquotedbl{}R02\textquotedbl{}: \{\textquotedbl{}T1\textquotedbl{}: 25.0, \textquotedbl{}T2\textquotedbl{}: 60.0\}\}, \textquotedbl{}R01\textquotedbl{}).task.id    \# R02 is better at T1
+'T2'
+\end{Verbatim}
+
+\Needspace{10\baselineskip}\subsection{When two robots claim the same job}
+
+During a radio interruption two robots may both take a job. There is no master list that could decide. Each robot keeps a copy of all records. When two copies differ, \texttt{merge} chooses one by comparing in this order:
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.151\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.508\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Order} & \textbf{Criterion} & \textbf{Reason} \\ \midrule \endhead
+\bottomrule \endfoot
+1 & Delivered beats stranded beats loaded beats all plans & Facts cannot be negotiated \\
+2 & Higher epoch (how often the job was offered again) & Newer decision \\
+3 & Assigned beats open &  \\
+4 & Lower bid, then lower ID & The better robot; never a draw \\
+\end{longtable}}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from dataclasses import replace
+\textgreater{}\textgreater{}\textgreater{} one = replace(a, status=Status.ASSIGNED, owner=\textquotedbl{}R01\textquotedbl{}, bid=30.0)
+\textgreater{}\textgreater{}\textgreater{} two = replace(a, status=Status.ASSIGNED, owner=\textquotedbl{}R02\textquotedbl{}, bid=25.0)
+\textgreater{}\textgreater{}\textgreater{} merge(one, two).owner, merge(two, one).owner
+('R02', 'R02')
+\textgreater{}\textgreater{}\textgreater{} merge(two, replace(one, status=Status.CARRIED)).owner    \# R01 already has the load
+'R01'
+\end{Verbatim}
+
+The order in which copies meet does not matter, and merging twice changes nothing. With these properties all copies become equal once everybody has talked to everybody. Data structures of this kind are called \textbf{CRDTs}.
+
+\Needspace{10\baselineskip}\subsection{When a robot fails}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.409\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.591\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Situation} & \textbf{Reaction} \\ \midrule \endhead
+\bottomrule \endfoot
+Silent for 3 s + 7 s, job not yet loaded & Offered again with a higher epoch \\
+Silent, load on board & Marked as stranded. A person has to fetch it; software cannot \\
+It comes back & It merges the records, sees that the job has a new owner, and lets go \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Energy and charging}
+
+The power while driving at speed v, with robot mass m and load \ensuremath{m_{L}}, is
+
+\[
+P = P_{\text{idle}} + \frac{(m + m_L)\,(c_r\,g + a)\,v}{\eta}
+\]
+
+For planning, the robot assumes top speed all the time plus one start every 10 s. This is slightly too much, so an error is on the safe side. One minute of driving empty costs about 1.62 Wh and with 50 kg 2.02 Wh, of a 60 Wh battery.
+
+\begin{Verbatim}[commandchars=\\\{\}]
+\textgreater{}\textgreater{}\textgreater{} from backend.battery\_management.energy import EnergyModel
+\textgreater{}\textgreater{}\textgreater{} energy = EnergyModel(cfg)
+\textgreater{}\textgreater{}\textgreater{} round(energy.trip(60, payload=0), 2), round(energy.trip(60, payload=50), 2)
+(1.62, 2.02)
+\end{Verbatim}
+
+\Needspace{8\baselineskip}
+
+\textbf{Rule for accepting a job:}
+
+\[
+E_{\text{now}} - E_{\text{present job}} - E_{\text{new job}} - E_{\text{to charger}} \geq 12\,\% \text{ of the capacity}
+\]
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.485\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.515\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Situation} & \textbf{Action} \\ \midrule \endhead
+\bottomrule \endfoot
+Idle and below 25\%, or no open job is affordable below 60\% & Drive to the nearest charger \\
+Two robots want the same charger & The emptier one gets it. The other chooses another, or waits at its parking bay \\
+Others are waiting & Leave at 60\%, otherwise at 90\% \\
+The way to a charger would leave less than 6\% & Give back jobs not yet loaded and charge at once \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{The methods used for comparison}
+
+\Needspace{10\baselineskip}\subsection{B0: stop and wait}
+
+Same robot, map, radio, claims and shield. Switched off are: planning in time, directional aisles, scores, crowding, and the wait-for graph. A robot takes the shortest way. If a cell is occupied it waits, and after 8 s (16 s for the stronger robot) it drives around. Jobs go to the nearest idle robot in order of arrival. It is a simple method but an honest one: it has no collisions either.
+
+\Needspace{10\baselineskip}\subsection{P- and B0+: half of the proposal each}
+
+P- has the traffic methods without the auction, B0+ the auction without the traffic methods. They show which half brings the gain. This is called an \textbf{ablation study}.
+
+\Needspace{10\baselineskip}\subsection{B1: a central planner}
+
+One computer receives everything. Twice a second it assigns the pair of robot and job with the shortest empty trip, then the next pair, and so on. Then it plans all routes one after another with SIPP, the most urgent robot first, each around those already planned. Robots follow these routes and keep claims and shield.
+
+It uses the same planner as the proposal. So the comparison isolates one question: does it cost anything to leave out the center? B1 is a strong baseline but not the best possible one.
+
+\Needspace{16\baselineskip}\section{Two more methods}
+
+\Needspace{10\baselineskip}\subsection{ORCA: studied but not used}
+
+ORCA (optimal reciprocal collision avoidance) chooses a \emph{velocity} 20 times a second. For each neighbour it computes the velocities that would lead to a contact within 3 s. Each robot moves half of the necessary change away from them. Each neighbour gives one half-plane of allowed velocities, and a small linear program finds the allowed velocity closest to the desired one.
+
+This is elegant on open ground. In an aisle one robot wide there is no velocity that helps, since one of the two has to drive back, and ORCA does not look ahead. In the study neither two robots in an aisle nor 12 in a circle arrived (E6.4). The project therefore uses claims.
+
+\Needspace{10\baselineskip}\subsection{Learning priorities}
+
+The optional policy (\texttt{backend/\allowbreak{}learning/\allowbreak{}policy.\allowbreak{}py}) adds to the score of section \thechapter{}.8.4 and scales the 2 s threshold and \ensuremath{\alpha} of section \thechapter{}.7:
+
+\[
+\text{bonus} = w_1 \cdot \text{waiting for me} + w_2 \cdot \text{robots within 4 m} + w_3 \cdot \text{remaining cells}/10
+\]
+
+Seven weights are searched with the \textbf{cross-entropy method}:
+
+\begin{enumerate}
+\item Draw 12 random sets of weights around the present mean.
+\item Let each drive three simulated shifts and compare the time with the normal method on the same seeds.
+\item Take the mean and spread of the best 4 as the new centre.
+\item Repeat 5 times, with new seeds each time.
+\item Choose on six other seeds, and measure on 20 seeds never used before.
+\end{enumerate}
+
+The last step matters. Weights chosen by luck look good on the seeds they were chosen on. The policy cannot break safety, because it only changes the \emph{order} of robots, not the claims or the shield. All results so far are in the results chapter.
+
+\Needspace{16\baselineskip}\section{People in the simulated hall}
+
+People are part of the simulator, not of the robots. A person finds the way around racks by breadth-first search, then cuts corners where there is space. In front of an obstacle a person waits 2.5 s, then looks for another way or turns back.
+
+People see robots coming. They do not step into the stretch that a robot at speed v needs to stop:
+
+\[
+\ell(v) = 0.4 + 0.4\,v + v^2/2
+\]
+
+At 1.5 m/s this is 2.1 m. The robots rely on it. With people who noticed robots only at half a metre there were contacts (E9.3). So the statement \textquotedbl{}no collisions with people\textquotedbl{} holds only for people who behave like this.
+
+\Needspace{16\baselineskip}\section{How we know the experiments are fair}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.513\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.487\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Measure} & \textbf{Reason} \\ \midrule \endhead
+\bottomrule \endfoot
+Same seed, map, jobs, starts and disturbances for each method & Differences come from the method and not from luck \\
+30 seeds per method and fleet size & One run says little: the same method varies by many seconds between seeds \\
+Settings tuned on seeds from 101, evaluated on 1 to 30 & Nothing is adapted to the test \\
+Paired differences with a bootstrap interval & Shows how sure the average is \\
+Wilcoxon signed-rank test & Checks a difference without assuming a normal distribution \\
+Unfinished trials count with the full 1,200 s & Failures are not hidden \\
+All results shown, also the unfavourable ones & The 20\% goal was missed \\
+\end{longtable}}
+
+\textbf{Bootstrap in three sentences.} From the 30 measured differences draw 30 at random, with repetition, and take the mean. Do this 10,000 times. The middle 95\% of these means are the interval.
+
+\textbf{No collision does not mean impossible.} If nothing happened in T hours, the true rate is below 3/T with 95\% confidence (the rule of three).

@@ -1,0 +1,75 @@
+\chapter{Phase 11: Experiments}
+
+\begin{quote}\textbf{Status: running.} The main evaluation and the training of the learned policy are not finished. The PDF report and the result tables say how many trials they contain.\end{quote}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+A comparison of five methods on identical seeds, the statistics and charts for it, a central planner as a strong baseline, and the optional learned policy.
+
+\Needspace{16\baselineskip}\section{Design}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.199\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.299\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.254\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.125\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.123\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Part} & \textbf{Conditions} & \textbf{Methods} & \textbf{Seeds} & \textbf{Trials} \\ \midrule \endhead
+\bottomrule \endfoot
+Nominal & 3, 5 and 10 robots & All five & 1-30 & 450 \\
+Disturbances, 10 robots & Blocked aisles; 10, 30 and 50\% loss; partition; robot failure; low battery & Proposed, stop-and-wait & 1-10 & 140 \\
+Coordinator failure & 10 robots & Central planner & 1-10 & 10 \\
+Large fleet & 20 robots & Proposed, stop-and-wait, central planner & 1-8 & 24 \\
+\end{longtable}}
+
+Together 624 trials with six jobs per robot. Seeds decide the starts, jobs, faults and noise. They never depend on the method.
+
+\Needspace{16\baselineskip}\section{Rules}
+
+\begin{itemize}
+\item Trials are compared in pairs with the same seed. The saving is the mean of the savings per seed, with a 95\% bootstrap interval and a Wilcoxon signed-rank test. The p values are not corrected for the number of comparisons.
+\item A trial that needs more than 1,200 s counts as not finished, enters with 1,200 s and is never dropped.
+\item No contact observed does not mean no risk. The report gives the rule-of-three bound.
+\item Settings were chosen on seeds from 101. The learned policy uses seeds from 201.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{The central planner (B1)}
+
+One coordinator knows the reported state of all robots, assigns jobs and plans the routes one after another against shared reservations. Robots keep their shield, claims and deadlock recovery, so the comparison isolates who decides. It went through several versions (E11.1). It is not the best possible central system.
+
+\Needspace{16\baselineskip}\section{The learned policy}
+
+Seven weights adjust claim scores and two planning weights. The cross-entropy method draws 12 candidates per generation, keeps the best 4 and repeats this 5 times. A contact makes a candidate useless. All zeros give the classical method.
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.366\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.634\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{experiments/\allowbreak{}evaluate.\allowbreak{}py} & The plan above. Appends each finished trial to \texttt{output/\allowbreak{}evaluation/\allowbreak{}trials.\allowbreak{}csv} and can be continued \\
+\texttt{experiments/\allowbreak{}trial.\allowbreak{}py} & One trial and its measures, including cells held by two robots \\
+\texttt{experiments/\allowbreak{}analyze.\allowbreak{}py} & Tables and charts in \texttt{documentation/\allowbreak{}results/\allowbreak{}} \\
+\texttt{experiments/\allowbreak{}latex.\allowbreak{}py} & Numbers and tables for the LaTeX documents \\
+\texttt{experiments/\allowbreak{}latex\_\allowbreak{}docs.\allowbreak{}py} & Turns the Markdown documents into chapters of the PDF report \\
+\texttt{experiments/\allowbreak{}learn.\allowbreak{}py} & Training and test of the learned policy \\
+\texttt{experiments/\allowbreak{}layouts.\allowbreak{}py} & Builds every layout in \texttt{configs/\allowbreak{}layouts}, checks that all lanes are connected and runs a fleet in it. Writes \texttt{documentation/\allowbreak{}results/\allowbreak{}layouts.\allowbreak{}csv} \\
+\texttt{experiments/\allowbreak{}operator\_\allowbreak{}stress.\allowbreak{}py} & Random operator actions, to look for unsafe situations \\
+\texttt{experiments/\allowbreak{}parallel.\allowbreak{}py} & Spreads trials over processor cores \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}central.\allowbreak{}py} & The central planner \\
+\texttt{backend/\allowbreak{}learning/\allowbreak{}policy.\allowbreak{}py} & The learned policy, switched off by default \\
+\texttt{backend/\allowbreak{}learning/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package description only \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}learning.\allowbreak{}py} & All zeros change nothing; the policy stays within its bounds \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item While the evaluation runs, trials still in progress are missing. These tend to be slow ones, so early numbers may look slightly too good.
+\item The methods were compared on one map. Other layouts have one run each, with the proposed method only. The proposed method was tuned more than stop-and-wait.
+\item Operator actions such as repairing a robot are not part of the evaluation.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+python -m experiments.evaluate            \# several hours; continues after a stop
+python -m experiments.learn train \&\& python -m experiments.learn test
+documentation/latex/build.sh              \# tables, charts, paper and report
+\end{Verbatim}

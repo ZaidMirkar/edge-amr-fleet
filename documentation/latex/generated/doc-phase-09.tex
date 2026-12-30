@@ -1,0 +1,124 @@
+\chapter{Phase 9: Dashboard and Operator Controls}
+
+\Needspace{16\baselineskip}\section{What this phase delivers}
+
+A web page that shows the fleet live, explains its decisions and lets an operator create disturbances. It observes and \textbf{never coordinates}.
+
+\Needspace{16\baselineskip}\section{Three separate programs}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+robots (one process each)  --UDP--\textgreater{}  gateway  --WebSocket--\textgreater{}  browser
+       \textasciicircum{}                                \textbar{}
+       '---- simulated warehouse \textless{}------'   requests such as \textquotedbl{}block these cells\textquotedbl{}
+\end{Verbatim}
+
+\begin{itemize}
+\item \textbf{Robots} talk to each other directly. They send the gateway a copy, plus a report twice a second.
+\item \textbf{Simulated warehouse} plays the robot bodies, loads and people. With real robots it does not exist.
+\item \textbf{Gateway} builds the picture and passes on requests.
+\end{itemize}
+
+\texttt{test\_\allowbreak{}fleet\_\allowbreak{}works\_\allowbreak{}without\_\allowbreak{}the\_\allowbreak{}gateway} runs the warehouse and robots with no gateway at all, and jobs still get delivered.
+
+\textbf{What the gateway may send to robots.} Only an emergency stop and restricted zones. These say where robots may be, never what they should do. Robots repeat the newest version to each other, so it also reaches a robot that the gateway cannot.
+
+\Needspace{16\baselineskip}\section{Said and true are kept apart}
+
+The panels show what robots \emph{say}. Robots are drawn where they really are, and the layer \emph{Estimates} adds where they believe to be. Collision counts, distance and energy come from the simulator, which knows the \emph{truth}. The difference between both positions is shown as the digital-twin error. With real robots there is no truth feed, so those values are missing instead of invented.
+
+\Needspace{16\baselineskip}\section{What is on the page}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.197\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.803\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Area} & \textbf{Content} \\ \midrule \endhead
+\bottomrule \endfoot
+Top & Run state, start, pause, new run with method, add robot and jobs, network, emergency stop \\
+Left & Robots with state, battery and job; details, break down and radio of the selected one \\
+Middle & 3D warehouse with racks, robots, loads and people. Views: overview, follow a robot, top. A 2D map is also there, and is used by itself if the browser has no WebGL \\
+Right & Decisions with reasons, alerts, jobs \\
+Bottom & Tools (block cells, restrict zone, add job, add person, dead zone) and layers (congestion, collision zones, paths, estimates) \\
+Analytics & Metrics, charts and table, opened from the key figures \\
+\end{longtable}}
+
+The goods in the racks are decoration, except the loads of waiting jobs on the top level. Robots, loads, people, blocked cells and zones show the data of the running system.
+
+Controls: add robot, add jobs, place a person, block cells, restrict a zone, dead zone, packet loss, split the network, break down and repair a robot. Switching the method starts a new run, because the methods' right-of-way states are not compatible.
+
+\Needspace{16\baselineskip}\section{File by file}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.433\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.567\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{File} & \textbf{Purpose and details} \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{backend/\allowbreak{}gateway/\allowbreak{}app.\allowbreak{}py} & Web server, WebSocket at 10 Hz, requests. Refuses requests that come from other websites. \texttt{-{}-robot NAME=\allowbreak{}HOST:PORT} watches robots outside the simulator \\
+\texttt{backend/\allowbreak{}gateway/\allowbreak{}observer.\allowbreak{}py} & \texttt{FleetView}: robots' messages, truth feed, heatmap, history, metrics \\
+\texttt{backend/\allowbreak{}gateway/\allowbreak{}\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.\allowbreak{}py} & Package description only \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}session.\allowbreak{}py} & The simulated warehouse as a service with a control port. Refuses what cannot be: jobs in racks, blocked cells or parking bays, people without a way, and anything that would appear inside the braking distance of a moving robot \\
+\texttt{backend/\allowbreak{}simulation/\allowbreak{}server.\allowbreak{}py} (changed) & Failures stop the robot's process; repair starts a new one \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}site\_\allowbreak{}rules.\allowbreak{}py} & Emergency stop and restricted zones, spread by the robots \\
+\texttt{backend/\allowbreak{}agents/\allowbreak{}node.\allowbreak{}py} (changed) & Reports for observers \\
+\texttt{backend/\allowbreak{}communication/\allowbreak{}codec.\allowbreak{}py} (changed) & RULES and REPORT message types \\
+\texttt{backend/\allowbreak{}main.\allowbreak{}py} (changed) & \texttt{warehouse} and \texttt{dashboard} commands \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}api.\allowbreak{}ts} & Types, WebSocket with reconnect, requests \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}look.\allowbreak{}ts} & Colours and labels of states \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}App.\allowbreak{}tsx}, \texttt{main.\allowbreak{}tsx}, \texttt{styles.\allowbreak{}css} & Page layout, start, light and dark mode \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}TopBar.\allowbreak{}tsx} & Run controls and emergency stop \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}FleetPanel.\allowbreak{}tsx} & Robot list \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}tools.\allowbreak{}ts} & State of the tools and layers, shared by the 3D view and the 2D map \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}WarehouseMap.\allowbreak{}tsx} & 2D map \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}Toolbar.\allowbreak{}tsx} & Tools, layers and choice of view \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}Kpis.\allowbreak{}tsx} & Key figures \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}Popover.\allowbreak{}tsx}, \texttt{icons.\allowbreak{}tsx}, \texttt{Loading.\allowbreak{}tsx} & Small menus, drawn icons, waiting and fallback screens \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}Scene3D.\allowbreak{}tsx} & 3D canvas, the three cameras, clicks on the floor \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}frame.\allowbreak{}ts} & Map to 3D coordinates, colours, smooth motion between snapshots \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}Warehouse.\allowbreak{}tsx}, \texttt{Building.\allowbreak{}tsx}, \texttt{Racks.\allowbreak{}tsx}, \texttt{Stations.\allowbreak{}tsx}, \texttt{Lighting.\allowbreak{}tsx} & Hall, racks with goods, bays and chargers, lights \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}shelf.\allowbreak{}ts} & Where the load of a job stands: shelf, dock or conveyor, never the lane \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}textures.\allowbreak{}ts} & Surfaces drawn by code, so that no image is loaded \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}Fleet.\allowbreak{}tsx}, \texttt{RobotModel.\allowbreak{}tsx}, \texttt{Person.\allowbreak{}tsx} & Robots with loads, people \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}scene/\allowbreak{}Overlays.\allowbreak{}tsx}, \texttt{Paths.\allowbreak{}tsx}, \texttt{labels.\allowbreak{}ts} & Floor layers, path ribbons, name labels \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}SidePanel.\allowbreak{}tsx} & Decisions, alerts, jobs \\
+\texttt{frontend/\allowbreak{}src/\allowbreak{}components/\allowbreak{}Analytics.\allowbreak{}tsx} & Metrics, charts and table \\
+\texttt{frontend/\allowbreak{}index.\allowbreak{}html}, \texttt{package.\allowbreak{}json}, \texttt{package-lock.\allowbreak{}json}, \texttt{vite.\allowbreak{}config.\allowbreak{}ts}, \texttt{tsconfig.\allowbreak{}json} & Build setup \\
+\texttt{tests/\allowbreak{}test\_\allowbreak{}operator.\allowbreak{}py} & Stop, zones, all requests end to end, foreign websites, missing gateway or warehouse \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Problems found and fixed}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.564\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.436\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Problem} & \textbf{Fix} \\ \midrule \endhead
+\bottomrule \endfoot
+With separate processes, robots repeatedly lost each other after a slow start & The delay baseline now uses only the last 10 to 20 s. Slow clock drift on real robots would have caused the same fault \\
+Waiting loads were drawn on stands in the lane and hidden when a loaded robot came. It looked like a collision (reported by the user) & They now stand on the shelf beside the lane, or outside the bay, and slide onto the robot \\
+A robot behind on sensor frames rejected fresh packets as coming from the future & It reads the radio only once it has caught up \\
+People walked through racks between two points (reported by the user) & They find their way around, and the preview shows this way before the second click \\
+People also passed through each other, obstacles and could step in front of a robot that was unable to stop & They wait, go around, and let approaching robots pass (E9.3) \\
+An obstacle could appear 1 m in front of a robot at full speed, which made contact unavoidable & Refused with a message that names the robot (E9.4) \\
+Robots were drawn where they \emph{believed} to be, up to some 8 cm off, so they seemed to scrape racks & Drawn at the true position \\
+Loads were drawn 0.8 m long, longer than the robot's circle of 0.35 m, and could cut into racks and people & Drawn to fit the circle \\
+Racks hid the robot in the follow view & The camera rises when a rack is in the way \\
+\end{longtable}}
+
+\textbf{The robots' own software was not changed by this.} The evaluation contains no people, and a repeated trial gave identical metrics (E9.5).
+
+\Needspace{16\baselineskip}\section{How it was checked}
+
+Automated tests cover the server. The page was also driven in Chrome by a script: the main controls were used once in the 3D view, without console errors or requests to other hosts. It ran at 60 frames per second on the development Mac, and at about 30 when the computer was busy. In Safari it was opened, but its controls were not tested there one by one.
+
+\Needspace{16\baselineskip}\section{Known limits}
+
+\begin{itemize}
+\item Name labels overlap when robots crowd together.
+\item The 3D libraries (three, @react-three/fiber, @react-three/drei) add about 1 MB to the page. Robots do not need them.
+\item \textbf{There is no login.} The server therefore listens on this computer only, unless told otherwise.
+\item The emergency stop is a software feature, not a certified safety function.
+\item The central planner B1 is not offered here; it exists only in the experiments.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{How to run}
+
+\begin{Verbatim}[commandchars=\\\{\}]
+cd frontend \&\& npm ci \&\& npm run build \&\& cd ..
+python -m backend.main dashboard          \# then open http://127.0.0.1:8000
+python -m backend.main dashboard --host 0.0.0.0 --port 80   \# for other devices on a trusted network
+\end{Verbatim}

@@ -1,0 +1,186 @@
+\chapter{Project Report}
+
+\Needspace{8\baselineskip}
+
+\textbf{Edge-AI Based Distributed Fleet Coordination and Autonomous Collision Avoidance for Smart Warehouses}
+
+All results are from simulation. No physical robot was used.
+
+\Needspace{16\baselineskip}\section{Abstract}
+
+Warehouse robots usually depend on a central fleet manager. In this project every robot plans, negotiates right-of-way and bids for jobs on its own computer, over an unreliable radio. A safety shield that needs no messages lets it stop in time. The system runs as separate programs with a live 3D dashboard that only observes. People can walk through the hall, and the hall itself can be changed by a few settings. The method is compared in simulation with stop-and-wait traffic rules and with a central planner, on identical seeds.
+
+\input{sections/abstract-results}
+
+\Needspace{16\baselineskip}\section{Problem statement}
+
+Several mobile robots share narrow warehouse aisles. They must deliver jobs quickly without touching racks, people or each other. They must also keep going when the network is poor, an aisle is blocked, a robot fails, or batteries run low. The task is to do this \textbf{without a central controller}, on computers small enough to ride on the robots, and to measure honestly whether it beats a simple stop-and-wait method.
+
+\Needspace{16\baselineskip}\section{Limits of existing approaches}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.312\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.236\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.452\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Approach} & \textbf{Strength} & \textbf{Limit} \\ \midrule \endhead
+\bottomrule \endfoot
+Central fleet manager & Sees everything & Single point of failure; robots depend on constant contact with it \\
+Stop-and-wait traffic rules & Simple & Robots block each other; no planning ahead \\
+Reactive avoidance such as ORCA & Fast, little communication & No notion of who gives way. In our study it got stuck in a 1 m aisle \\
+Optimal multi-robot path finding & Best routes & Computing time grows quickly with fleet size; assumes exact execution \\
+\end{longtable}}
+
+\Needspace{16\baselineskip}\section{Proposed system}
+
+Every robot runs the same program and decides for itself:
+
+\begin{enumerate}
+\item It tells its neighbours where it is, what it has claimed and where it will be in the next 15 s.
+\item It plans a route that avoids others \emph{in time}, not only in space.
+\item It asks for each cell or aisle before entering. The robot that would lose more by waiting goes first.
+\item It bids for jobs with its expected delivery time.
+\item A safety shield, which needs no messages, limits speed so that the robot can always stop.
+\end{enumerate}
+
+\Needspace{16\baselineskip}\section{Architecture}
+
+Robots are separate programs that talk over UDP. The dashboard only listens. The simulated warehouse replaces the robot bodies and can be swapped for real drivers. Details: architecture.
+
+\Needspace{16\baselineskip}\section{Block diagram}
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\input{figures/robot}}\caption{Software of one robot}\end{figure}
+
+\Needspace{16\baselineskip}\section{Data flow}
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\input{figures/dataflow}}\caption{What a robot receives and sends}\end{figure}
+
+\Needspace{16\baselineskip}\section{Algorithms}
+
+This is the overview. How the algorithms work explains each one step by step with worked examples.
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.275\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.284\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.441\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Used for} & \textbf{Idea} \\ \midrule \endhead
+\bottomrule \endfoot
+A* & Baseline routes & Shortest path with a distance estimate \\
+D* Lite & Distances to the goal when cells get blocked & Repairs the old search instead of starting again \\
+SIPP & Main route planner & Searches over \emph{free time intervals} of each cell, so waiting is part of the plan \\
+Claims after Ricart and Agrawala & Right-of-way & Enter only after every neighbour has seen the claim and does not object \\
+Wait-for graph & Deadlock detection & A circle of robots waiting for each other is a deadlock \\
+Auction with record merging & Job allocation & Lowest expected delivery time wins; a fixed rule settles conflicts \\
+Extended Kalman filter with lidar matching & Position & Combines wheels, floor markers and rack edges \\
+ORCA & Studied, not used & See section \thechapter{}.11 \\
+Cross-entropy method & Optional learned priorities & Tries weights, keeps the best quarter, repeats \\
+\end{longtable}}
+
+\textbf{Is this AI?} It is planning, prediction under uncertainty and multi-agent negotiation, which are classical AI. It is not a neural network. The only learned part is the optional policy in section \thechapter{}.15.
+
+\Needspace{16\baselineskip}\section{Mathematical models}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.317\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.683\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Model} & \textbf{Formula} \\ \midrule \endhead
+\bottomrule \endfoot
+Motion & x' = v cos \ensuremath{\theta}, y' = v sin \ensuremath{\theta}, \ensuremath{\theta}' = \ensuremath{\omega}, with limits on speed and acceleration \\
+Stopping distance & d = v\ensuremath{\cdot}\ensuremath{t_{r}} + v\ensuremath{^2}/(2a) \\
+Time to collision & TTC = (\ensuremath{-}b \ensuremath{-} \ensuremath{\surd}(b\ensuremath{^2} \ensuremath{-} ac))/a with a = v\ensuremath{\cdot}v, b = p\ensuremath{\cdot}v, c = p\ensuremath{\cdot}p \ensuremath{-} R\ensuremath{^2} \\
+Collision risk & max over t of \ensuremath{\Phi}((R \ensuremath{-} d(t))/\ensuremath{\sigma}(t)), a conservative bound \\
+Priority & score = 10 \ensuremath{\cdot} (5 \ensuremath{\cdot} urgency + waiting time + detour, at most 30 s) \\
+Crowding & factor = 1 + (users/capacity)\ensuremath{^2} \\
+Bid & time until free + empty trip + loaded trip + service + crowding \\
+Energy & P = P\_idle + (m + \ensuremath{m_{L}})(\ensuremath{c_{r}} g + a)v/\ensuremath{\eta} \\
+Job accepted if & E\_now \ensuremath{-} E\_jobs \ensuremath{-} E\_to\_charger \ensuremath{\geq} 12\% \\
+Burst loss & Two states, P(end) = 1/L, P(start) = p/(L(1 \ensuremath{-} p)) \\
+\end{longtable}}
+
+p and v in the time to collision are relative position and speed, R is the sum of the radii, \ensuremath{\sigma} the position uncertainty.
+
+\Needspace{16\baselineskip}\section{Communication protocol}
+
+Packets are MessagePack over UDP, at most 1,400 bytes: \texttt{[version,\allowbreak{} type,\allowbreak{} sender,\allowbreak{} boot,\allowbreak{} sequence,\allowbreak{} sent\_\allowbreak{}at,\allowbreak{} body]}, with an optional key check. A packet is ignored if it is malformed, out of order, from before a restart, or more than 0.5 s late. Nothing is retransmitted, because the next message repeats the full state. A silent robot is SUSPECT after 1 s and LOST after 3 s.
+
+\Needspace{16\baselineskip}\section{Collision avoidance logic}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.596\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.404\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Layer} & \textbf{Works without messages?} \\ \midrule \endhead
+\bottomrule \endfoot
+1. Plan around announced paths & No \\
+2. Claim cells and aisles before entering & No \\
+3. Shield: never drive faster than the free distance allows & Yes \\
+\end{longtable}}
+
+ORCA was implemented and tested. It worked on an open floor with up to 8 robots, but robots in a 1 m aisle and in a circle of 12 never arrived.
+
+\textbf{People in the hall.} People walk around racks, obstacles, robots and each other. They wait for robots and go another way when they are stuck. They never step into the stretch a moving robot needs to stop. The robots rely on that: with people who noticed robots only at half a metre, 4 contacts happened in 3 short runs, and with watchful people none happened in 16 runs of 60 to 120 s (E9.3).
+
+\Needspace{16\baselineskip}\section{Task allocation}
+
+Each robot bids for jobs it has the energy for and claims one only if it hears no lower bid. If two robots claim the same job while out of contact, the merge rule picks one when they meet. Jobs of a silent robot are offered again after 10 s. A load on a failed robot is reported as stranded, because no software can move it.
+
+\Needspace{16\baselineskip}\section{Deadlock recovery}
+
+Robots publish whom they are waiting for. If a robot finds itself in a circle for 1 s, all members pick the same victim, the one with the weakest claim. It backs away to a free cell in a wide lane, waits 3 s and tries again. This is a good rule, not a proof that every deadlock is resolved.
+
+\Needspace{16\baselineskip}\section{Experimental setup}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.234\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.766\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Item} & \textbf{Value} \\ \midrule \endhead
+\bottomrule \endfoot
+Map & 39 \ensuremath{\times} 24 m, 22 aisles of 1 m, each one robot wide, two-lane cross aisles. Eight other layouts were tried with one run each \\
+Robots & 3, 5, 10 and 20; radius 0.35 m; 1.5 m/s \\
+Jobs & 6 per robot, same for every method \\
+Radio & 1\% loss and random delay, unless stated otherwise \\
+Methods & Proposed; stop-and-wait; each of the two halves of the proposal alone; central planner \\
+Pairing & Same map, starts, jobs, faults and seed for every method \\
+Seeds & Evaluation 1 to 30; tuning from 101. Never mixed \\
+\end{longtable}}
+
+A trial that needs more than 1,200 simulated seconds counts as not finished and enters with 1,200 s. Disturbances have 10 seeds and 20 robots have 8, because of the simulation time. The evaluation runs frozen copies of the code: one for the first 450 trials and a corrected one for the rest (E11.9). Repeated trials gave identical numbers with both.
+
+\Needspace{16\baselineskip}\section{Performance evaluation}
+
+\input{sections/results}
+
+\Needspace{16\baselineskip}\section{Limitations}
+
+\begin{itemize}
+\item \textbf{Simulation only.} Sensors, wheels, radio and people are models. Real robots are likely to do worse.
+\item The goal of 20\% less time than stop-and-wait was not reached with 3, 5 or 10 robots. Section \thechapter{}.15 says what was measured.
+\item Actions of the operator, such as repairing a robot, are covered by tests and a random stress test, not by the main evaluation. One fault was found there and corrected (phase 6 document, section 9).
+\item Safety rests on assumptions: brakes work as modelled, lidar sees the obstacle, nothing drives into a stopped robot, and people do not step out right in front of a moving one. Robots do not slow down at blind corners. Mutual exclusion of cells holds only between robots in contact.
+\item The settings of the proposed method were tuned with some effort on separate seeds. The baselines got less attention.
+\item The methods were compared on one map. In other layouts the fleet was only shown to work.
+\item Traffic grows with the square of the fleet size, since every robot informs every other.
+\item ROS 2 adapter, Docker files and hardware guide are untested. The dashboard has no login.
+\end{itemize}
+
+\Needspace{16\baselineskip}\section{Future scope}
+
+Tests on three real robots; comparisons on several maps; slower driving past blind corners; messages only to nearby robots; a stronger central planner for comparison; jobs that arrive during the day; people predicted instead of only seen; a safety assessment.
+
+\Needspace{16\baselineskip}\section{Hardware deployment}
+
+See the deployment guide: choice of computer, network, ROS 2, and bring-up in seven stages.
+
+\Needspace{16\baselineskip}\section{Likely viva questions}
+
+{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.374\linewidth-2\tabcolsep}>{\raggedright\arraybackslash}p{\dimexpr 0.626\linewidth-2\tabcolsep}@{}}
+\toprule
+\textbf{Question} & \textbf{Short answer} \\ \midrule \endhead
+\bottomrule \endfoot
+Where is the central server? & There is none. A test runs the fleet with the dashboard switched off \\
+Isn't the simulator a hidden server? & It plays the physical world. Robots get only sensor readings from it, and robot messages do not pass through it in distributed mode \\
+What if two robots claim the same cell at once? & Each needs the other's acknowledgement, which also carries the other's claim. The higher score wins, ties go to the first ID \\
+What if the acknowledgement is lost? & The robot waits. The next message, 0.1 s later, repeats it \\
+What if the network fails completely? & Robots slow to 0.5 m/s and drive on sight. The shield still works \\
+Can a robot starve? & Waiting raises its score all the time \\
+Why not ORCA? & It does not decide who gives way. We tested it and it got stuck in aisles \\
+Why UDP and not TCP? & Old positions are useless. A fresh message is better than a repeated one \\
+Is it optimal? & No. It is a greedy, distributed method \\
+Why is there no neural network? & None was needed. The optional learned part has seven weights \\
+How do you know it is not a lucky run? & Paired seeds, 95\% intervals and a Wilcoxon test. Settings were chosen on other seeds \\
+Do people walk through racks? & No. They find a way around, and the simulator stops anything that would enter a rack \\
+What if a person jumps in front of a robot? & Inside the braking distance (1.35 m at full speed) nothing can help. The simulation assumes that people look out \\
+Does it work in another hall? & Nine layouts were tried. The comparison with the other methods used one \\
+Is it safe for people? & Not certified. A real system needs safety-rated sensors and stops \\
+\end{longtable}}

@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* One dark theme: glass panels over the 3D hall. The role colours are those of
+ * ROLE_HEX in scene/frame.ts. */
+:root {
+  color-scheme: dark;
+  --page: #0a0e15; --surface: #111824; --raised: rgba(160, 190, 230, 0.12);
+  --glass: rgba(13, 19, 29, 0.9);
+  --ink: #edf2f9; --muted: #aeb9c9; --grid: #263141; --axis: #44536a;
+  --edge: rgba(170, 200, 240, 0.16);
+  --blue: #3b9dff; --orange: #ff7a33; --aqua: #12d6b0; --idle: #9aa4b2;
+  --good: #3ddc84; --warning: #ffc23d; --serious: #ff9f7a; --critical: #ff6270;
+  --primary: #1b67c4; --danger: #c81e36;
+  --rack: #2c3a4e; --floor: #121a26; --heat: 106, 171, 241;
+}
+@theme inline {
+  --color-page: var(--page); --color-surface: var(--surface); --color-raised: var(--raised);
+  --color-ink: var(--ink); --color-muted: var(--muted); --color-edge: var(--edge);
+  --color-blue: var(--blue); --color-orange: var(--orange); --color-aqua: var(--aqua);
+  --color-good: var(--good); --color-warning: var(--warning); --color-serious: var(--serious);
+  --color-critical: var(--critical);
+}
+html, body, #root { height: 100%; }
+body {
+  background: var(--page); color: var(--ink); margin: 0; overflow: hidden;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+* { scrollbar-width: thin; scrollbar-color: var(--axis) transparent; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+@layer components {
+  /* The large side panels have no blur: it costs frames and is hardly visible at this opacity. */
+  .panel {
+    @apply border border-edge rounded-xl;
+    background: var(--glass);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .blurred { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .solid { background: var(--surface); }
+  .btn {
+    @apply h-8 px-2.5 rounded-lg border border-edge cursor-pointer whitespace-nowrap
+      inline-flex items-center justify-center gap-1.5 transition-colors
+      disabled:opacity-40 disabled:cursor-default;
+    background: rgba(160, 190, 230, 0.07);
+  }
+  .btn:hover:not(:disabled) { background: rgba(160, 190, 230, 0.17); }
+  .btn.primary { @apply text-white border-transparent font-semibold; background: var(--primary); }
+  .btn.primary:hover:not(:disabled) { background: #2374d8; }
+  .btn.danger { @apply text-white border-transparent font-semibold; background: var(--danger); }
+  .btn.danger:hover { background: #dc2a43; }
+  .btn.quiet { @apply border-transparent bg-transparent w-7 h-7 px-0 text-muted; }
+  .btn.quiet:hover { @apply text-ink; background: var(--raised); }
+
+  /* Dock buttons: only an icon where space is short, icon over label where there is room. */
+  .tool {
+    @apply h-9 min-w-9 px-1.5 rounded-lg cursor-pointer text-muted transition-colors
+      inline-flex flex-col items-center justify-center gap-0.5 border border-transparent;
+  }
+  .tool:hover { @apply text-ink; background: var(--raised); }
+  .tool[aria-pressed="true"], .tool:has(:checked) {
+    color: #d8eaff; background: rgba(59, 157, 255, 0.22); border-color: rgba(59, 157, 255, 0.55);
+  }
+  .tool:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  .field { @apply h-8 px-2 rounded-lg border border-edge text-ink; background: #1a2434; }
+  .title { @apply font-semibold text-[13px]; }
+  .chip { @apply h-6 px-2 rounded-md inline-flex items-center gap-1.5 whitespace-nowrap; }
+}
+
+.arrive { animation: arrive 0.35s ease-out; }
+@keyframes arrive { from { opacity: 0; } }
+.scene-in { animation: arrive 0.9s ease-out; }
+.sweep { animation: sweep 1.6s ease-in-out infinite; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

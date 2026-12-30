@@ -1,0 +1,139 @@
+# All units are SI (m, s, kg, rad, W) unless the key says otherwise.
+seed: 1
+
+warehouse:
+  cell_size: 1.0
+  aisles: 11              # one-robot-wide aisles per rack block
+  rack_width: 2           # cells between neighbouring aisles
+  rack_depth: 8           # cells an aisle is long
+  rack_blocks: 2          # blocks stacked vertically (A, B, ...)
+  cross_aisle_width: 2
+  side_lane_width: 2
+  drop_stations: 6        # south bays
+  chargers: 4             # south bays
+  loading_stations: 4     # north bays
+  marker_spacing: 2       # floor marker where (x + y) % spacing == 0
+
+robot:
+  radius: 0.35
+  mass: 120.0
+  max_payload: 60.0
+  max_speed: 1.5
+  max_accel: 0.8
+  max_brake: 1.0
+  max_turn_rate: 2.0
+  max_turn_accel: 4.0
+
+battery:
+  # Deliberately small so that charging matters within a 10-30 minute run.
+  capacity_wh: 60.0
+  idle_power: 40.0
+  rolling_resistance: 0.015
+  efficiency: 0.7
+  charge_power: 600.0
+  taper_start: 0.8        # state of charge where charging starts to slow
+  taper_floor: 0.1        # fraction of charge_power left at 100 %
+
+sensors:
+  odom_distance_noise: 0.01    # std per sqrt(metre)
+  odom_heading_noise: 0.01     # std per sqrt(radian)
+  odom_drift_noise: 0.005      # heading std per sqrt(metre)
+  odom_scale_bias: 0.01        # std of each robot's fixed scale error
+  marker_radius: 0.25          # robot centre must be this close to read a marker
+  marker_xy_noise: 0.01
+  marker_heading_noise: 0.01
+  marker_dropout: 0.1
+  scan_beams: 120
+  scan_range: 6.0
+  scan_noise: 0.02
+  battery_noise: 0.002
+
+simulation:
+  physics_hz: 40
+  control_hz: 20
+  scan_hz: 10
+  near_miss_clearance: 0.2     # surface to surface, while closing
+  transfer_radius: 0.25        # max distance from cell centre for pick, drop and charge
+  stopped_speed: 0.05
+
+agent:
+  cruise_speed: 1.5
+  reaction_time: 0.15          # lidar period plus one control tick
+  static_margin: 0.03          # gap kept to racks and walls
+  foreign_margin: 0.10         # gap kept to anything not on the map
+  shield_side_margin: 0.08     # extra half-width checked for foreign objects
+  obstacle_confirm: 1.0        # seconds an object must stay in a cell to count as a blockage
+
+communication:
+  state_hz: 10
+  intent_hz: 2
+  tasks_hz: 2
+  suspect_after: 1.0
+  lost_after: 3.0
+  max_delay: 0.5               # packets delayed longer than this beyond the fastest are ignored
+
+network:                       # simulated conditions; robots cannot see these
+  loss: 0.01
+  burst_length: 1.0            # mean losses in a row; 1 means independent losses
+  delay_mean: 0.005
+  delay_jitter: 0.005          # mean of an added exponential delay
+
+planning:                      # seconds; checked against the simulator by experiments/motion_times.py
+  cell_time: 0.67
+  turn_time: 2.7               # brake, turn 90 degrees, accelerate
+  uturn_time: 3.4
+  wrong_way_penalty: 0.4       # per cell driven against the keep-right preference
+
+coordination:
+  time_aware: true             # plan around the peers' announced paths
+  directional_aisles: true     # false: one robot per aisle
+  clear_bay_exits: true        # wait for a bay two cells further back
+  negotiate: true              # rank claims by the cost of giving way; false: fixed order by ID
+  congestion: true             # avoid crowded zones
+  deadlock_detection: true     # wait-for graph; false: timeouts only
+  central: false                 # baseline B1 only: routes and jobs come from one coordinator
+  lookahead: 3                 # cells claimed ahead; covers the stopping distance
+  intent_horizon: 15.0
+  reconsider_every: 1.0
+  switch_gain: 2.0             # seconds a new route must save, prevents oscillation
+  aging: 1.0                   # score added per second of waiting
+  urgency_weight: 5.0          # seconds of yield cost that one urgency level is worth
+  max_yield_cost: 30.0
+  crowding_alpha: 1.0
+  crowding_beta: 2.0
+  deadlock_confirm: 1.0
+  refuge_time: 3.0
+  block_timeout: 8.0           # used when deadlock_detection is off
+  stall_timeout: 20.0          # last resort for all methods
+  boot_wait: 1.0               # listen this long before moving
+  isolated_speed: 0.5          # when no peer can be heard
+  wary_speed: 0.8              # near where a silent robot might be
+  hazard_memory: 120.0
+
+tasks:
+  auction: true                # false: oldest task to the nearest idle robot
+  round_time: 0.25             # seconds between auction rounds
+  bid_window: 0.8              # wait this long after first hearing of a task before claiming it
+  max_bids: 10
+  age_weight: 0.05             # seconds of preference per second a task has waited
+  late_weight: 0.5             # seconds of preference per second it would be late
+  crowding_seconds: 2.0
+  lease: 7.0                   # seconds after LOST before a silent robot's tasks are offered again
+  service_time: 3.0            # loading or unloading
+  park_after: 2.0
+  give_up_time: 8.0
+  reserve_soc: 0.12            # must remain after a task and the trip to a charger
+  emergency_soc: 0.06
+  charge_soc: 0.25             # charge when idle below this
+  useful_soc: 0.60             # leave the charger from here on if others are waiting
+  full_soc: 0.90
+
+learning:                      # optional research module; see backend/learning/policy.py
+  enabled: false
+  rank_queue: 0.0
+  rank_nearby: 0.0
+  rank_remaining: 0.0
+  switch_base: 0.0
+  switch_nearby: 0.0
+  crowd_base: 0.0
+  crowd_nearby: 0.0
