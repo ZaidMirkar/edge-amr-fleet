@@ -27,7 +27,7 @@ bids for jobs and avoids collisions, all on its own computer. The dashboard only
 |---|---|
 | **0 contacts** | between robots or with racks, in 379 robot-hours of simulated evaluation |
 | **5 to 9% faster** | than stop-and-wait robots with 3 to 10 robots. The goal of 20% was not reached |
-| **1 program per robot** | that talk directly over UDP, without a broker or a leader |
+| **1 program per robot** | talking directly to the others over UDP, without a broker or a leader |
 | **9 warehouses** | ready to try, and your own in a few lines |
 
 > [!NOTE]
@@ -53,7 +53,7 @@ Developed and tested on macOS. The [checks on GitHub](https://github.com/ZaidMir
 <tr>
 <td width="50%"><img src="documentation/images/dashboard-right-of-way.jpg" alt="R02 reaches its drop station while R04 waits behind it"><br>
 <b>Right of way.</b> R02 brings its load to the drop station. R04 waits behind it, marked with yellow dots.</td>
-<td width="50%"><img src="documentation/images/dashboard-3d-follow.png" alt="The camera follows one robot"><br>
+<td width="50%"><img src="documentation/images/dashboard-follow.jpg" alt="The camera follows one robot"><br>
 <b>Follow a robot.</b> See its route, speed, battery, position error and the computing time it needs.</td>
 </tr>
 <tr>
@@ -69,7 +69,7 @@ restrict a zone · press the emergency stop · start again with another method.
 
 Every decision comes with its reason, made from the numbers the robot really used:
 
-> **R06 is waiting** because R04 has priority for cell (3, 1).
+> **R06 is waiting** because R04 has priority for cell (3, 1).<br>
 > **R03 rerouted** because cell (13, 1) is blocked.
 
 ## How it works
