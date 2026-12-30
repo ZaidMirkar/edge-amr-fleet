@@ -10,7 +10,7 @@
 ![Windows, macOS, Linux](https://img.shields.io/badge/Runs_on-Windows_|_macOS_|_Linux-4c566a)
 ![Status: simulation](https://img.shields.io/badge/Status-simulation-orange)
 
-**[Quick start](#quick-start)** · **[Dashboard](#the-dashboard)** · **[How it works](#how-it-works)** · **[Results](#results)** ·
+**[Quick start](#quick-start)** · **[Video](#the-story-in-3-minutes)** · **[Dashboard](#the-dashboard)** · **[How it works](#how-it-works)** · **[Results](#results)** ·
 **[Paper](documentation/latex/paper.pdf)** · **[Full report](documentation/latex/report.pdf)**
 
 <img src="documentation/images/dashboard-3d-overview.png" alt="3D dashboard: six robots deliver goods in a warehouse with eleven aisles" width="100%">
@@ -33,6 +33,25 @@ bids for jobs and avoids collisions, all on its own computer. The dashboard only
 > [!NOTE]
 > **This is a simulation project.** All results come from simulated robots. The parts for real hardware (ROS 2 adapter, Docker files,
 > deployment guide) are written but have not been run on hardware.
+
+## The story in 3 minutes
+
+https://github.com/user-attachments/assets/073faace-f791-4e16-bde0-d2004a5ac987
+
+**[Watch it in full quality](documentation/video/the-night-shift.mp4)** (33 MB; press *View raw* or the download button)
+
+*The Night Shift*: one uncut run with six robots. Each scene shows an algorithm at work, with the file that contains it.
+
+| Scene | Algorithm | What it decides |
+|---|---|---|
+| 0:27 | **Extended Kalman filter** · [`localization.py`](backend/agents/localization.py) | Where am I? |
+| 0:47 | **Decentralized auction** · [`auction.py`](backend/task_allocation/auction.py) | Who takes the job? |
+| 1:07 | **D\* Lite and SIPP** · [`dstar_lite.py`](backend/planning/dstar_lite.py), [`sipp.py`](backend/planning/sipp.py) | Which way, and when? |
+| 1:32 | **Right-of-way claims** after Ricart and Agrawala · [`right_of_way.py`](backend/collision_avoidance/right_of_way.py) | Who goes first? |
+| 1:55 | **Wait-for graph** · [`wait_graph.py`](backend/deadlock_detection/wait_graph.py), **safety shield** · [`shield.py`](backend/collision_avoidance/shield.py) | Who backs away? Can I still stop? |
+| 2:14 | **Heartbeats and shared job records** · [`peers.py`](backend/communication/peers.py), [`tasks.py`](backend/task_allocation/tasks.py) | Who is gone, and who takes over? |
+
+[Narration, subtitles and how it was made](documentation/video/README.md) · [All algorithms step by step](documentation/03-algorithms.md)
 
 ## Quick start
 

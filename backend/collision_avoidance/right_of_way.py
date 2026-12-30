@@ -110,6 +110,7 @@ class Want:
 class ClaimBook:
     robot_id: str
     boot: int
+    far: float = FAR                     # peers beyond this distance need not answer
     claims: dict[str, Claim] = field(default_factory=dict)
     version: int = 0
     blockers: tuple[str, ...] = ()       # peers in the way of the first missing resource
@@ -244,7 +245,7 @@ class ClaimBook:
             if peer.link is Link.LOST:
                 continue  # it cannot answer; handled by driving on sight
             distance = math.dist(pose[:2], peer.pose[:2]) - 1.5 * peer.age
-            if distance > FAR:
+            if distance > self.far:
                 continue
             boot, seen = peer.acks.get(self.robot_id, (-1, -1))
             if boot != self.boot or seen < claim.version:

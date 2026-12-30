@@ -425,7 +425,7 @@ solved it in 1981: ask everybody, enter when all have agreed.
 A **claim** has a resource (cell or aisle), a direction for aisles, a score, a version number and a mark *held*. Each STATE message
 contains all of the sender's claims, and for each peer the number of the newest claim it has seen. That number is the acknowledgement.
 
-Robot i may take a resource when for **every** peer j that is in contact and within 14 m:
+Robot i may take a resource when for **every** peer j that is in contact and within 14 m (more in halls with aisles longer than 8 m):
 
 1. j has acknowledged i's newest claim, and
 2. j's same message shows no conflicting *held* claim and no conflicting claim that wins.

@@ -17,6 +17,7 @@ from backend.agents.site_rules import SiteRules
 from backend.agents.tracking import BRAKE_USE, PathTracker
 from backend.collision_avoidance.right_of_way import (
     EXCLUSIVE,
+    FAR,
     NORTHBOUND,
     SOUTHBOUND,
     ClaimBook,
@@ -82,7 +83,9 @@ class Navigator:
         self.rules = LaneRules(self.layout)
         self.rules_of_site = SiteRules()   # restricted zones
         self.book = ClaimBook(
-            self.robot_id, self.boot, may_fall=self.cfg.coordination.central
+            self.robot_id, self.boot, may_fall=self.cfg.coordination.central,
+            # Robots at both ends of an aisle must hear each other's claims before they enter.
+            far=max(FAR, (self.cfg.warehouse.rack_depth + 6) * self.layout.cell_size),
         )
         self.monitor = DeadlockMonitor(self.robot_id, self.cfg.coordination.deadlock_confirm)
         self.order: tuple[list[Cell], list[float]] | None = None  # from a coordinator (B1)

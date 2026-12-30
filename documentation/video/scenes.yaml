@@ -71,7 +71,7 @@ scenes:
       And when somebody walks by, the safety shield has the last word. Twenty times a second it asks:
       can I still stop in time? It can only slow the robot down.
   - name: R03 goes silent
-    seconds: 16
+    seconds: 18
     screen: R03 breaks down, and is repaired later.
     algorithm: Heartbeats and shared job records
     does: Three seconds of silence count as lost; waiting jobs are offered again
@@ -81,14 +81,14 @@ scenes:
       A job it had not collected yet goes back into the auction. The others keep working. [[slnc 200]] No server had to step in.
       And once it is repaired, R 0 3 simply joins in again.
   - name: Does it work?
-    seconds: 16
+    seconds: 15
     screen: Chart of the evaluation, with the goal of 20 percent.
     say: >-
       Does it work? In hundreds of simulated robot hours, no robot touched another robot or a rack.
       The fleet finished five to nine percent sooner than robots that simply stop and wait.
       Our goal was twenty percent, so there is more to do.
   - name: Morning
-    seconds: 14
+    seconds: 13
     screen: The hall from far away, then the closing title.
     say: >-
       This is a simulation, not yet a real warehouse. But the robot programs are real, and they talk over a real network.

@@ -7,6 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from backend.agents.agent import RobotAgent
 from backend.collision_avoidance.orca import Neighbour, orca_velocity
 from backend.collision_avoidance.prediction import predict, time_to_collision
 from backend.collision_avoidance.right_of_way import (
@@ -18,6 +19,7 @@ from backend.collision_avoidance.right_of_way import (
     outranks,
 )
 from backend.communication.peers import Link
+from backend.core.config import load_config
 from backend.core.types import Cell, Pose
 from backend.deadlock_detection.wait_graph import DeadlockMonitor, choose_victim, find_cycle
 
@@ -112,6 +114,15 @@ def test_a_cell_taken_twice_during_a_split_is_given_back_by_one(inside, winner):
                         wants, [peer], lambda r, w, s=score: s)
     assert [b.robot_id for b in books if b.holds("1,1")] == [winner]
     assert sum(b.holds("2,1") for b in books) <= 1
+
+
+def test_a_robot_at_the_far_end_of_a_long_aisle_must_answer_too():
+    """The fixed 14 m were too short for aisles longer than the default ones."""
+    cfg = load_config("configs/layouts/long-aisles.yaml")
+    book = RobotAgent("R1", cfg, Pose(1.5, 1.5, 0)).nav.book
+    silent = view(ClaimBook("R2", 0), {}, Pose(0, cfg.warehouse.rack_depth + 1.5, 0))
+    book.update(0.0, ORIGIN, [], {}, [Want("A1", NORTHBOUND)], [silent], lambda r, w: 0)
+    assert not book.holds("A1") and book.blockers == ("R2",)
 
 
 def test_nothing_is_granted_before_the_peer_has_answered():

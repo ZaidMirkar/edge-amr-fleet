@@ -2,6 +2,7 @@
 
     python -m experiments.evaluate            # runs whatever is still missing
     python -m experiments.evaluate --list     # shows the plan and what is done
+    python -m experiments.evaluate --only partition --out output/evaluation/partition-fixed.csv
 
 Each finished trial is appended to ``output/evaluation/trials.csv`` at once, so the run can be
 stopped and continued. Seeds 1 to 30 are used only here; settings were chosen on seeds from 101.
@@ -72,10 +73,10 @@ def key(row: dict[str, Any]) -> tuple[str, str, str, str]:
     return str(row["scenario"]), str(row["robots"]), str(row["method"]), str(row["seed"])
 
 
-def finished() -> set[tuple[str, str, str, str]]:
-    if not RESULTS.exists():
+def finished(results: Path = RESULTS) -> set[tuple[str, str, str, str]]:
+    if not results.exists():
         return set()
-    with RESULTS.open(encoding="utf-8") as handle:
+    with results.open(encoding="utf-8") as handle:
         return {key(row) for row in csv.DictReader(handle)}
 
 
@@ -83,16 +84,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--only", help="run one condition, for example: partition")
+    parser.add_argument("--out", type=Path, default=RESULTS, help="another file for the trials")
     opts = parser.parse_args()
-    done = finished()
-    todo = [s for s in plan() if key(vars(s)) not in done]
+    done = finished(opts.out)
+    todo = [s for s in plan() if key(vars(s)) not in done and opts.only in (None, s.scenario)]
     print(f"{len(done)} trials done, {len(todo)} to do", flush=True)
     if opts.list or not todo:
         return
-    RESULTS.parent.mkdir(parents=True, exist_ok=True)
+    opts.out.parent.mkdir(parents=True, exist_ok=True)
     begin = time.time()
     with (ProcessPoolExecutor(opts.workers) as pool,
-          RESULTS.open("a", newline="", encoding="utf-8") as handle):
+          opts.out.open("a", newline="", encoding="utf-8") as handle):
         writer: csv.DictWriter[str] | None = None
         jobs = {pool.submit(run_trial, s): s for s in todo}
         failed = 0

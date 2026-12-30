@@ -50,12 +50,10 @@ Verify each phase, then continue to the next without waiting. `./check.sh` (`che
 - Docker or a Linux machine is not available (needed to verify ROS2 in Phase 12).
 - Windows and Linux: setup and all tests pass on GitHub (2026-12-30). Nobody has used the dashboard there by hand yet.
 
-## Known limitations found in the code review (2026-12-30)
+## Known limitation found in the code review (2026-12-30)
 
-- `right_of_way.FAR` (14 m) decides which robots must answer a claim. In a hall with racks much deeper than the default, two robots can
-  enter the same aisle from both ends. The shield prevents contact, but they block each other. All supplied layouts are small enough.
 - A robot remembers an old waiting circle, so a second deadlock may be reported before it has lasted 1 s. The victim then backs away too early.
-- Both change normal trials, so they were not altered while the evaluation runs.
+- Fixing it changes normal trials, so the code was not altered while the evaluation runs.
 
 ## Changes to the plan
 

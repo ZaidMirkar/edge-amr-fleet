@@ -9,6 +9,7 @@
 | [02-project-report.md](02-project-report.md) | All topics, with likely viva questions |
 | [03-algorithms.md](03-algorithms.md) | Every algorithm step by step, with examples you can run |
 | [04-results.md](04-results.md) | All tests and simulations. Generated |
+| [video/](video/) | 3-minute explainer video with its script |
 | [phases/](phases/) | How each part was built, file by file |
 | [evidence-log.md](evidence-log.md) | Every measured result, with its command, and every design decision |
 | [results/](results/) | [Tables](results/tables.md), charts and the data behind them |
